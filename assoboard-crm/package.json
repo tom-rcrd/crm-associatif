@@ -7,9 +7,14 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:pb": "node scripts/pocketbase.mjs serve --http=127.0.0.1:8090",
+    "start": "node scripts/pocketbase.mjs serve --http=0.0.0.0:8090",
+    "setup": "node scripts/pocketbase.mjs setup",
+    "superuser": "node scripts/pocketbase.mjs superuser upsert"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-aspect-ratio": "^1.1.8",
@@ -36,7 +41,6 @@
     "@radix-ui/react-toggle": "^1.1.10",
     "@radix-ui/react-toggle-group": "^1.1.11",
     "@radix-ui/react-tooltip": "^1.2.8",
-    "@supabase/supabase-js": "^2.93.3",
     "autoprefixer": "10.4.16",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -47,6 +51,7 @@
     "input-otp": "^1.4.2",
     "lucide-react": "^0.563.0",
     "next-themes": "^0.4.6",
+    "pocketbase": "^0.29.0",
     "postcss": "8.4.31",
     "react": "^19.2.0",
     "react-day-picker": "^9.13.0",

@@ -1,16 +1,11 @@
 import { useState, useEffect } from 'react'
 import { PageHeader, TextAction } from '@/components/editorial'
 import { cn } from '@/lib/utils'
-import { supabase } from '@/lib/supabase'
+import { pb, pbErrorMessage, type PlanRecord } from '@/lib/pocketbase'
 import { toast } from 'sonner'
+import { shapeFor } from '@/lib/random-shape'
 
-interface Plan {
-  id: string
-  title: string
-  content: string
-  image_url: string
-  type: string
-}
+type Plan = PlanRecord
 
 // Band colours cycle through the palette, as in a printed index.
 const BANDS = [
@@ -34,15 +29,10 @@ export default function Plans() {
   const fetchPlans = async () => {
     try {
       setLoading(true)
-      const { data, error } = await supabase
-        .from('plans')
-        .select('*')
-      
-      if (error) throw error
-      setItems(data || [])
+      const data = await pb.collection('plans').getFullList<Plan>({ sort: 'created' })
+      setItems(data)
     } catch (error) {
-      console.error(error)
-      toast.error('Erreur lors du chargement des informations')
+      toast.error(pbErrorMessage(error, 'Erreur lors du chargement des informations'))
     } finally {
       setLoading(false)
     }
@@ -79,12 +69,12 @@ export default function Plans() {
                 <div className="space-y-4">
                   <p className="max-w-prose">{item.content}</p>
                   <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
-                    <span className="text-muted-foreground">Dernière mise à jour : 12/05/2024</span>
+                    <span className="text-muted-foreground">Dernière mise à jour : {new Date(item.updated).toLocaleDateString('fr-FR')}</span>
                     <TextAction>Voir les détails</TextAction>
                   </div>
                 </div>
-                {item.image_url && (
-                  <img src={item.image_url} alt={item.title} className="w-full rounded-xl object-cover" />
+                {item.image && (
+                  <img src={pb.files.getURL(item, item.image, { thumb: '800x0' })} alt={item.title} className="w-full rounded-xl object-cover" />
                 )}
               </div>
             </article>
@@ -93,7 +83,7 @@ export default function Plans() {
       )}
 
       <section>
-        <div className="rounded-xl bg-signal px-4 py-3">
+        <div className="px-4">
           <h2 className="text-2xl font-normal tracking-tight md:text-3xl">Contacts d'urgence</h2>
         </div>
         <p className="px-4 pt-4 text-sm text-muted-foreground">En cas de problème technique ou d'incident au local.</p>
@@ -102,7 +92,7 @@ export default function Plans() {
             <li key={contact.label} className="grid gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[10rem_1fr_auto] sm:items-baseline">
               <span className="text-sm text-muted-foreground">{contact.label}</span>
               <span className="font-medium">{contact.name}</span>
-              <a href={`tel:${contact.phone.replace(/\s/g, '')}`} className="tabular-nums underline-offset-4 hover:underline">
+              <a href={`tel:${contact.phone.replace(/\s/g, '')}`} className="shape-hover relative w-fit [--band-inset:-3px_-6px] focus-visible:outline-none" style={shapeFor(contact.label)}>
                 {contact.phone}
               </a>
             </li>

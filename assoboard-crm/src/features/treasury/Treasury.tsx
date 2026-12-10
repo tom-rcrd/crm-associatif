@@ -2,16 +2,10 @@ import { useState, useEffect } from 'react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
 import { PageHeader, Section } from '@/components/editorial'
-import { supabase } from '@/lib/supabase'
+import { pb, pbErrorMessage, type TreasuryRecord } from '@/lib/pocketbase'
 import { toast } from 'sonner'
 
-interface Transaction {
-  id: string
-  amount: number
-  description: string
-  date: string
-  category: string
-}
+type Transaction = TreasuryRecord
 
 export default function Treasury() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -21,16 +15,10 @@ export default function Treasury() {
   const fetchTreasury = async () => {
     try {
       setLoading(true)
-      const { data, error } = await supabase
-        .from('treasury')
-        .select('*')
-        .order('date', { ascending: false })
-      
-      if (error) throw error
-      setTransactions(data || [])
+      const data = await pb.collection('treasury').getFullList<Transaction>({ sort: '-date' })
+      setTransactions(data)
     } catch (error) {
-      console.error(error)
-      toast.error('Erreur lors du chargement de la trésorerie')
+      toast.error(pbErrorMessage(error, 'Erreur lors du chargement de la trésorerie'))
     } finally {
       setLoading(false)
     }
@@ -56,19 +44,19 @@ export default function Treasury() {
       <PageHeader title="Trésorerie" description="Suivi financier de l'association en temps réel, en lecture seule." />
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-xl bg-mint p-5">
+        <div className="-rotate-[0.6deg] bg-violet p-5">
           <p className="text-sm">Solde total</p>
-          <p className="mt-6 text-5xl font-medium tracking-tight tabular-nums">{eur(totalBalance)}</p>
+          <p className="mt-2 text-5xl font-medium tracking-tight">{eur(totalBalance)}</p>
           <p className="mt-2 text-sm">+8,2 % depuis le mois dernier</p>
         </div>
-        <div className="rounded-xl bg-surface p-5">
+        <div className="rotate-[0.5deg] bg-panel p-5">
           <p className="text-sm text-muted-foreground">Total revenus</p>
-          <p className="mt-6 text-5xl font-medium tracking-tight tabular-nums">+{eur(totalIncome)}</p>
+          <p className="mt-2 text-5xl font-medium tracking-tight">+{eur(totalIncome)}</p>
           <p className="mt-2 text-sm text-muted-foreground">Saison 2024-2025</p>
         </div>
-        <div className="rounded-xl bg-surface p-5">
+        <div className="-rotate-[0.3deg] bg-panel p-5">
           <p className="text-sm text-muted-foreground">Total dépenses</p>
-          <p className="mt-6 text-5xl font-medium tracking-tight tabular-nums text-signal-ink">−{eur(totalExpense)}</p>
+          <p className="mt-2 text-5xl font-medium tracking-tight text-signal-ink">−{eur(totalExpense)}</p>
           <p className="mt-2 text-sm text-muted-foreground">Dépenses opérationnelles</p>
         </div>
       </div>
@@ -81,7 +69,7 @@ export default function Treasury() {
             aria-label="Rechercher une transaction"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="w-full text-foreground sm:w-[280px]"
+            className="w-full bg-panel text-foreground sm:w-[280px]"
           />
         }
       >
@@ -107,17 +95,17 @@ export default function Treasury() {
               filteredTransactions.map((t) => {
                 const amount = Number(t.amount)
                 return (
-                  <TableRow key={t.id} className="hover:bg-surface/60">
-                    <TableCell className="whitespace-nowrap px-0 py-3 tabular-nums text-muted-foreground">
+                  <TableRow key={t.id} className="hover:bg-panel/70">
+                    <TableCell className="whitespace-nowrap px-0 py-3 text-muted-foreground">
                       {new Date(t.date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </TableCell>
                     <TableCell className="py-3 font-medium">{t.description}</TableCell>
                     <TableCell className="py-3">
                       {t.category && (
-                        <span className="inline-block rounded-full bg-surface px-2.5 py-0.5 text-xs">{t.category}</span>
+                        <span className="inline-block rounded-full bg-panel px-2.5 py-0.5 text-xs">{t.category}</span>
                       )}
                     </TableCell>
-                    <TableCell className={`whitespace-nowrap px-0 py-3 text-right font-medium tabular-nums ${amount < 0 ? 'text-signal-ink' : ''}`}>
+                    <TableCell className={`whitespace-nowrap px-0 py-3 text-right font-medium ${amount < 0 ? 'text-signal-ink' : ''}`}>
                       {amount > 0 ? '+' : ''}{eur(amount)}
                     </TableCell>
                   </TableRow>

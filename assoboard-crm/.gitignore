@@ -28,3 +28,9 @@ dist-ssr
 .env.*
 !.env.example
 *.tsbuildinfo
+
+# PocketBase : binaire, données et app compilée (seules les migrations sont versionnées)
+pocketbase/pocketbase
+pocketbase/pocketbase.exe
+pocketbase/pb_data/
+pocketbase/pb_public/

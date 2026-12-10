@@ -6,9 +6,9 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
-    // Flat surfaces (no shadows), soft rounded boxes.
+    // Flat bands with square corners (no shadows, no rounding); only pills and dots stay round.
     borderRadius: {
-      none: '0', sm: '0.375rem', DEFAULT: '0.5rem', md: '0.5rem', lg: '0.75rem', xl: '1rem', '2xl': '1.25rem', '3xl': '1.5rem', full: '9999px'
+      none: '0', sm: '0', DEFAULT: '0', md: '0', lg: '0', xl: '0', '2xl': '0', '3xl': '0', full: '9999px'
     },
     boxShadow: {
       none: 'none', sm: 'none', DEFAULT: 'none', md: 'none', lg: 'none', xl: 'none', '2xl': 'none', inner: 'none'
@@ -66,11 +66,18 @@ export default {
           ink: 'hsl(var(--signal-ink))'
         },
         mint: 'hsl(var(--mint))',
+        violet: 'hsl(var(--violet))',
+        panel: 'hsl(var(--panel))',
         azure: 'hsl(var(--azure))',
         olive: 'hsl(var(--olive))',
         mustard: 'hsl(var(--mustard))',
         navy: 'hsl(var(--navy))',
         rose: 'hsl(var(--rose))',
+        status: {
+          ok: 'hsl(var(--status-ok))',
+          warn: 'hsl(var(--status-warn))',
+          down: 'hsl(var(--status-down))'
+        },
         chart: {
           '1': 'hsl(var(--chart-1))',
           '2': 'hsl(var(--chart-2))',
