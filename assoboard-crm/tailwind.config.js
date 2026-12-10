@@ -6,6 +6,13 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
+    // Flat bands with square corners (no shadows, no rounding); only pills and dots stay round.
+    borderRadius: {
+      none: '0', sm: '0', DEFAULT: '0', md: '0', lg: '0', xl: '0', '2xl': '0', '3xl': '0', full: '9999px'
+    },
+    boxShadow: {
+      none: 'none', sm: 'none', DEFAULT: 'none', md: 'none', lg: 'none', xl: 'none', '2xl': 'none', inner: 'none'
+    },
     extend: {
       colors: {
         border: 'hsl(var(--border))',
@@ -51,6 +58,26 @@ export default {
           border: 'hsl(var(--sidebar-border))',
           ring: 'hsl(var(--sidebar-ring))'
         },
+        ink: 'hsl(var(--foreground))',
+        surface: 'hsl(var(--surface))',
+        paper: 'hsl(var(--background))',
+        signal: {
+          DEFAULT: 'hsl(var(--signal))',
+          ink: 'hsl(var(--signal-ink))'
+        },
+        mint: 'hsl(var(--mint))',
+        violet: 'hsl(var(--violet))',
+        panel: 'hsl(var(--panel))',
+        azure: 'hsl(var(--azure))',
+        olive: 'hsl(var(--olive))',
+        mustard: 'hsl(var(--mustard))',
+        navy: 'hsl(var(--navy))',
+        rose: 'hsl(var(--rose))',
+        status: {
+          ok: 'hsl(var(--status-ok))',
+          warn: 'hsl(var(--status-warn))',
+          down: 'hsl(var(--status-down))'
+        },
         chart: {
           '1': 'hsl(var(--chart-1))',
           '2': 'hsl(var(--chart-2))',
@@ -59,11 +86,7 @@ export default {
           '5': 'hsl(var(--chart-5))'
         }
       },
-      borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)'
-      },
+
       fontFamily: {
         sans: ['var(--font-sans)'],
         serif: ['var(--font-serif)'],

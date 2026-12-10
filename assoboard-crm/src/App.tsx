@@ -1,340 +1,264 @@
-import { useState, useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
-import { LayoutDashboard, FileText, Landmark, Map, Settings, LogOut, Search } from 'lucide-react'
-import { useAuth } from './hooks/useAuth'
-import { supabase } from './lib/supabase'
+import { useState } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { useAuth, type AuthUser } from './hooks/useAuth'
+import { pbErrorMessage } from './lib/pocketbase'
 import { Button } from './components/ui/button'
-import { Skeleton } from './components/ui/skeleton'
 import { toast } from 'sonner'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './components/ui/dialog'
-import { Switch } from './components/ui/switch'
 import { Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarProvider, SidebarTrigger, SidebarInset } from './components/ui/sidebar'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './components/ui/card'
 import { Input } from './components/ui/input'
 import { Label } from './components/ui/label'
-import ResetPassword from './pages/ResetPassword'
+import { Req, TextAction, Band } from './components/editorial'
+import { PasswordField } from './components/password-field'
+import { AuthLayout } from './components/auth-layout'
+import { DotField } from './components/dot-field'
+import { shapeFor } from './lib/random-shape'
+import { isPasswordValid } from './lib/password'
 
 // Pages
 import Dashboard from './features/dashboard/Dashboard'
 import Documents from './features/documents/Documents'
 import Treasury from './features/treasury/Treasury'
 import Plans from './features/plans/Plans'
+import Settings from './features/settings/Settings'
 
-function LoginPage({ onLogin, onRegister }: { 
+function LoginPage({ onLogin, onRegister }: {
   onLogin: (email: string, password: string) => Promise<void>
-  onRegister: (email: string, password: string, name?: string) => Promise<void>
+  onRegister: (email: string, password: string, firstName: string, lastName?: string) => Promise<void>
 }) {
   const [isRegister, setIsRegister] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+
+    if (isRegister && !isPasswordValid(password)) {
+      setError('Le mot de passe ne respecte pas tous les critères de sécurité.')
+      return
+    }
+
     setLoading(true)
-    
     try {
       if (isRegister) {
-        await onRegister(email, password, name)
-        toast.success('Compte créé ! Vérifiez votre email si nécessaire.')
+        await onRegister(email, password, firstName.trim(), lastName.trim() || undefined)
+        toast.success('Compte créé. Bienvenue !')
       } else {
         await onLogin(email, password)
       }
-    } catch (err: any) {
-      setError(err.message || 'Une erreur est survenue')
+    } catch (err) {
+      const status = (err as { status?: number })?.status
+      setError(!isRegister && status === 400 ? 'Email ou mot de passe incorrect.' : pbErrorMessage(err))
     } finally {
       setLoading(false)
     }
   }
 
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 text-center">
-      <div className="mb-8 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg">
-        <Landmark className="h-8 w-8" />
-      </div>
-      <h1 className="mb-2 text-4xl font-bold tracking-tight">AssoBoard CRM</h1>
-      <p className="mb-8 max-w-md text-muted-foreground">
-        La plateforme de gestion collaborative pour votre association.
-      </p>
-      
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>{isRegister ? 'Créer un compte' : 'Se connecter'}</CardTitle>
-          <CardDescription>
-            {isRegister ? 'Remplissez les informations ci-dessous' : 'Entrez vos identifiants'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {isRegister && (
-              <div className="space-y-2">
-                <Label htmlFor="name">Nom</Label>
-                <Input
-                  id="name"
-                  type="text"
-                  placeholder="Votre nom"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="email@exemple.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Mot de passe</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-              />
-            </div>
-            
-            {error && (
-              <p className="text-sm text-destructive">{error}</p>
-            )}
-            
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Chargement...' : (isRegister ? 'Créer le compte' : 'Se connecter')}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="flex justify-center">
-          <Button variant="link" onClick={() => setIsRegister(!isRegister)}>
-            {isRegister ? 'Déjà un compte ? Se connecter' : 'Pas de compte ? S\'inscrire'}
-          </Button>
-        </CardFooter>
-      </Card>
-    </div>
-  )
-}
-
-function AppContent({ 
-  user, 
-  logout 
-}: { 
-  user: any
-  logout: () => Promise<void>
-}) {
-  const [activeTab, setActiveTab] = useState('dashboard')
-  const [settings, setSettings] = useState({ show_weather: true, show_speed: true })
-  const [settingsOpen, setSettingsOpen] = useState(false)
-
-  useEffect(() => {
-    if (user) {
-      supabase
-        .from('user_settings')
-        .select('*')
-        .eq('user_id', user.id)
-        .single()
-        .then(({ data, error }) => {
-          if (data) {
-            setSettings({
-              show_weather: data.show_weather,
-              show_speed: data.show_speed
-            })
-          } else if (error?.code === 'PGRST116') {
-            supabase.from('user_settings').insert({
-              user_id: user.id,
-              show_weather: true,
-              show_speed: true
-            })
-          }
-        })
-    }
-  }, [user])
-
-  const toggleSetting = async (key: 'show_weather' | 'show_speed') => {
-    const newVal = !settings[key]
-    setSettings(prev => ({ ...prev, [key]: newVal }))
-    
-    await supabase
-      .from('user_settings')
-      .update({ [key]: newVal })
-      .eq('user_id', user!.id)
-    
-    toast.success('Paramètres mis à jour')
+  const switchMode = () => {
+    setIsRegister(!isRegister)
+    setError('')
   }
 
   return (
-    <SidebarProvider>
-      <div className="flex h-screen w-full bg-muted/30 overflow-hidden">
-        <Sidebar className="border-r border-border/50 bg-background/50 backdrop-blur-xl">
-          <SidebarHeader className="p-4">
-            <div className="flex items-center gap-3 px-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <Landmark className="h-5 w-5" />
-              </div>
-              <span className="text-xl font-bold tracking-tight">AssoBoard</span>
+    <AuthLayout
+      aside={
+        <p className="mt-8 max-w-sm text-lg leading-snug text-muted-foreground">
+          La plateforme de gestion collaborative pour votre association.
+        </p>
+      }
+    >
+      <div>
+        <h1 className="text-3xl font-medium tracking-tight">
+          {isRegister ? 'Créer un compte' : 'Se connecter'}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {isRegister ? 'Les champs marqués d’un astérisque sont obligatoires.' : 'Entrez vos identifiants.'}
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+        {isRegister && (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="firstName">Prénom<Req /></Label>
+              <Input
+                id="firstName"
+                autoComplete="given-name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                required
+              />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="lastName">Nom</Label>
+              <Input
+                id="lastName"
+                autoComplete="family-name"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+        <div className="space-y-2">
+          <Label htmlFor="email">Email{isRegister && <Req />}</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="email@exemple.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+        <PasswordField value={password} onChange={setPassword} mode={isRegister ? 'create' : 'login'} />
+
+        {error && <Band tone="signal">{error}</Band>}
+
+        <Button type="submit" className="h-11 w-full text-base font-normal" disabled={loading}>
+          {loading ? 'Chargement…' : (isRegister ? 'Créer le compte' : 'Se connecter')}
+        </Button>
+      </form>
+
+      <div className="mt-6 flex items-baseline justify-between pt-3 text-sm">
+        <span className="text-muted-foreground">{isRegister ? 'Déjà un compte ?' : 'Pas encore de compte ?'}</span>
+        <TextAction onClick={switchMode}>{isRegister ? 'Se connecter' : 'S’inscrire'}</TextAction>
+      </div>
+    </AuthLayout>
+  )
+}
+
+/** Sidebar footer actions: flat neutral bands, same weight for both (no alarm colour on log out). */
+const FOOTER_BUTTON = 'relative px-3 py-2 text-left text-sm shape-hover [--rest:hsl(var(--foreground)/0.06)] focus-visible:outline-none'
+
+const NAV = [
+  { id: 'dashboard', label: 'Tableau de bord' },
+  { id: 'documents', label: 'Documents' },
+  { id: 'treasury', label: 'Trésorerie' },
+  { id: 'plans', label: 'Plans & infos' },
+] as const
+
+type TabId = typeof NAV[number]['id'] | 'settings'
+
+/** Pages shown on the full violet background. */
+const VIOLET_TABS: TabId[] = ['settings']
+
+function AppContent({
+  user,
+  logout,
+  updatePrefs,
+}: {
+  user: AuthUser
+  logout: () => Promise<void>
+  updatePrefs: (prefs: { hide_weather?: boolean; hide_speed?: boolean }) => Promise<void>
+}) {
+  const [activeTab, setActiveTab] = useState<TabId>('dashboard')
+  const settings = { show_weather: !user.hideWeather, show_speed: !user.hideSpeed }
+
+  const toggleSetting = async (key: 'show_weather' | 'show_speed') => {
+    try {
+      await updatePrefs(key === 'show_weather' ? { hide_weather: settings.show_weather } : { hide_speed: settings.show_speed })
+      toast.success('Paramètres mis à jour')
+    } catch (err) {
+      toast.error(pbErrorMessage(err, 'Impossible d’enregistrer les paramètres'))
+    }
+  }
+
+  const activeLabel = activeTab === 'settings' ? 'Paramètres' : NAV.find((n) => n.id === activeTab)?.label
+  const violet = VIOLET_TABS.includes(activeTab)
+  const dateLabel = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const today = dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)
+
+  return (
+    <SidebarProvider>
+      <div className="flex h-screen w-full overflow-hidden bg-background">
+        <Sidebar>
+          <SidebarHeader className="px-5 pb-4 pt-5">
+            <span className="text-3xl font-medium tracking-[-0.04em]">aBoard</span>
           </SidebarHeader>
           <SidebarContent className="px-2">
-            <SidebarMenu>
-              {[
-                { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-                { id: 'documents', label: 'Documents', icon: FileText },
-                { id: 'treasury', label: 'Trésorerie', icon: Landmark },
-                { id: 'plans', label: 'Plans & Infos', icon: Map },
-              ].map((item) => (
+            {/* Vertical room so tilted bands are not cut by the scrolling area. */}
+            <SidebarMenu className="gap-1 py-2">
+              {NAV.map((item) => (
                 <SidebarMenuItem key={item.id}>
-                  <SidebarMenuButton 
+                  <SidebarMenuButton
                     onClick={() => setActiveTab(item.id)}
                     isActive={activeTab === item.id}
-                    className="py-6 transition-all hover:bg-muted"
+                    style={shapeFor(item.id)}
+                    className="relative h-auto overflow-visible rounded-none px-4 py-3 text-base shape-hover hover:bg-transparent hover:text-foreground focus-visible:ring-0 active:bg-transparent data-[active=true]:bg-transparent data-[active=true]:font-normal data-[active=true]:text-foreground"
                   >
-                    <item.icon className="mr-2 h-5 w-5" />
-                    <span className="text-sm font-medium">{item.label}</span>
+                    <span>{item.label}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
           </SidebarContent>
-          <SidebarFooter className="p-4">
-            <div className="flex flex-col gap-4">
-              <Button variant="outline" className="w-full justify-start text-muted-foreground" onClick={() => setSettingsOpen(true)}>
-                <Settings className="mr-2 h-4 w-4" />
-                Paramètres
-              </Button>
-
-              <div className="flex items-center gap-3 px-2">
-                <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center overflow-hidden border border-border">
-                  {user?.avatar ? (
-                    <img src={user.avatar} alt={user.displayName} className="h-full w-full object-cover" />
-                  ) : (
-                    <span className="text-xs font-bold">{user?.displayName?.[0] || 'U'}</span>
-                  )}
-                </div>
-                <div className="flex flex-col overflow-hidden">
-                  <span className="text-sm font-semibold truncate">{user?.displayName || 'Membre'}</span>
-                  <span className="text-xs text-muted-foreground truncate">{user?.email}</span>
-                </div>
-              </div>
-              <Button variant="ghost" className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={logout}>
-                <LogOut className="mr-2 h-4 w-4" />
-                Déconnexion
-              </Button>
+          <SidebarFooter className="gap-4 px-5 py-4">
+            <div className="flex flex-col overflow-hidden">
+              <span className="truncate text-sm font-medium">{user?.displayName || 'Membre'}</span>
+              <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button type="button" onClick={() => setActiveTab('settings')} data-active={activeTab === 'settings'} style={shapeFor('settings')} className={FOOTER_BUTTON}>Paramètres</button>
+              <button type="button" onClick={logout} style={shapeFor('logout')} className={FOOTER_BUTTON}>Déconnexion</button>
             </div>
           </SidebarFooter>
         </Sidebar>
-        
-        <SidebarInset className="flex flex-col overflow-hidden">
-          <header className="flex h-16 shrink-0 items-center justify-between border-b px-6 bg-background/50 backdrop-blur-md sticky top-0 z-10">
-            <div className="flex items-center gap-4">
-              <SidebarTrigger />
-              <div className="h-4 w-[1px] bg-border mx-2" />
-              <h2 className="text-lg font-semibold capitalize">{activeTab}</h2>
+
+        {/* On violet pages, muted text is darkened so it stays readable on the colour. */}
+        <SidebarInset className={`relative flex flex-col overflow-hidden transition-colors duration-300 ${violet ? 'bg-violet [--muted-foreground:0_0%_22%]' : 'bg-surface'}`}>
+          <DotField />
+          <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-6">
+            <div className="flex items-center gap-3">
+              {/* Needed on mobile only, where the sidebar is hidden */}
+              <SidebarTrigger className="-ml-2 md:hidden" />
+              <span className="text-sm">{activeLabel}</span>
             </div>
-            <div className="flex items-center gap-4">
-              <Button variant="outline" size="icon" className="rounded-full">
-                <Search className="h-4 w-4" />
-              </Button>
-              <div className="text-sm font-medium text-muted-foreground hidden sm:block">
-                {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
-              </div>
-            </div>
+            <span className="hidden text-sm text-muted-foreground sm:block">
+              {today}
+            </span>
           </header>
-          
-          <main className="flex-1 overflow-y-auto p-6 scrollbar-thin scrollbar-thumb-muted-foreground/20 hover:scrollbar-thumb-muted-foreground/40">
-            <div className="max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
-              {activeTab === 'dashboard' && <Dashboard settings={settings} />}
+
+          <main className="relative flex-1 overflow-y-auto px-6 py-8 md:px-10 md:py-10">
+            <div className="mx-auto max-w-6xl animate-in fade-in duration-300">
+              {activeTab === 'dashboard' && <Dashboard settings={settings} name={user?.displayName} />}
               {activeTab === 'documents' && <Documents />}
               {activeTab === 'treasury' && <Treasury />}
               {activeTab === 'plans' && <Plans />}
+              {activeTab === 'settings' && <Settings user={user} settings={settings} onToggle={toggleSetting} />}
             </div>
           </main>
         </SidebarInset>
       </div>
-
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Paramètres du Dashboard</DialogTitle>
-            <DialogDescription>Personnalisez les widgets affichés sur votre accueil.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="weather" className="flex flex-col gap-1">
-                <span>Afficher la météo</span>
-                <span className="text-xs font-normal text-muted-foreground">Données locales en temps réel</span>
-              </Label>
-              <Switch id="weather" checked={settings.show_weather} onCheckedChange={() => toggleSetting('show_weather')} />
-            </div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="speed" className="flex flex-col gap-1">
-                <span>Afficher le débit internet</span>
-                <span className="text-xs font-normal text-muted-foreground">Box de l'association</span>
-              </Label>
-              <Switch id="speed" checked={settings.show_speed} onCheckedChange={() => toggleSetting('show_speed')} />
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </SidebarProvider>
   )
 }
 
-// Composant qui gère la détection du token de recovery
 function AppRouter() {
-  const { user, loading, login, register, logout, isAuthenticated } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
-
-  useEffect(() => {
-    // Détecte le token de recovery dans le hash
-    const hashParams = new URLSearchParams(window.location.hash.substring(1))
-    const type = hashParams.get('type')
-    
-    if (type === 'recovery') {
-      navigate('/reset-password', { replace: true })
-    }
-  }, [navigate])
+  const { user, loading, login, register, logout, updatePrefs } = useAuth()
 
   if (loading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-background">
-        <Skeleton className="h-12 w-12 rounded-full" />
+      <div className="flex h-screen w-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        Chargement…
       </div>
     )
   }
 
   return (
     <Routes>
-      <Route 
-        path="/login" 
-        element={
-          isAuthenticated ? 
-            <Navigate to="/" replace /> : 
-            <LoginPage onLogin={login} onRegister={register} />
-        } 
+      <Route
+        path="/login"
+        element={user ? <Navigate to="/" replace /> : <LoginPage onLogin={login} onRegister={register} />}
       />
-      
-      <Route 
-        path="/reset-password" 
-        element={<ResetPassword />} 
-      />
-
-      <Route 
-        path="/*" 
-        element={
-          !isAuthenticated ? 
-            <Navigate to="/login" replace /> : 
-            <AppContent user={user} logout={logout} />
-        } 
+      <Route
+        path="/*"
+        element={!user ? <Navigate to="/login" replace /> : <AppContent user={user} logout={logout} updatePrefs={updatePrefs} />}
       />
     </Routes>
   )

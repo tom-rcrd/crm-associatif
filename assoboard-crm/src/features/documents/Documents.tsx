@@ -1,168 +1,150 @@
 import { useState, useEffect, useRef } from 'react'
-import { FileText, Trash2, Download, Search, File, Upload, ExternalLink } from 'lucide-react'
-import { Card, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
-import { supabase } from '@/lib/supabase'
-import { useAuth } from '@/hooks/useAuth'
+import { pb, pbErrorMessage, type DocumentRecord } from '@/lib/pocketbase'
+import { PageHeader, TextAction } from '@/components/editorial'
 import { toast } from 'sonner'
+import { Search } from 'lucide-react'
+import { shapeFor } from '@/lib/random-shape'
 
-interface Doc {
-  id: string
-  name: string
-  url: string
-  type: string
-  size: string
-  user_id?: string
-  created_at: string
+type Doc = DocumentRecord
+
+const formatSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(bytes / 1024))} Ko`
+
+// Files are protected: every link needs a short-lived token, fetched at click time.
+async function fileURL(doc: Doc, download = false) {
+  const token = await pb.files.getToken()
+  return pb.files.getURL(doc, doc.file, { token, ...(download ? { download: true } : {}) })
+}
+
+async function openDoc(doc: Doc) {
+  // Open the tab synchronously so the popup blocker sees the user's click.
+  const tab = window.open('', '_blank')
+  try {
+    const url = await fileURL(doc)
+    if (tab) {
+      tab.opener = null
+      tab.location.href = url
+    } else {
+      window.location.href = url
+    }
+  } catch (err) {
+    tab?.close()
+    toast.error(pbErrorMessage(err, 'Impossible d’ouvrir le document'))
+  }
+}
+
+async function downloadDoc(doc: Doc) {
+  try {
+    const a = document.createElement('a')
+    a.href = await fileURL(doc, true)
+    a.download = doc.name
+    a.click()
+  } catch (err) {
+    toast.error(pbErrorMessage(err, 'Impossible de télécharger le document'))
+  }
 }
 
 export default function Documents() {
-  const { user } = useAuth()
+  const userId = pb.authStore.record?.id
   const [docs, setDocs] = useState<Doc[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const fetchDocs = async () => {
-    if (!user) return
-    
     try {
       setLoading(true)
-      
-      // Récupérer les docs personnels
-      const { data: personal, error: personalError } = await supabase
-        .from('documents')
-        .select('*')
-        .eq('user_id', user.id)
-      
-      // Récupérer les docs partagés
-      const { data: shared, error: sharedError } = await supabase
-        .from('documents')
-        .select('*')
-        .eq('type', 'shared')
-      
-      if (personalError) console.error(personalError)
-      if (sharedError) console.error(sharedError)
-      
-      setDocs([...(personal || []), ...(shared || [])])
+      // The collection rules already limit results to my documents and the shared ones.
+      setDocs(await pb.collection('documents').getFullList<Doc>({ sort: '-created' }))
     } catch (error) {
-      console.error(error)
-      toast.error('Erreur lors du chargement des documents')
+      toast.error(pbErrorMessage(error, 'Erreur lors du chargement des documents'))
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    if (user) fetchDocs()
-  }, [user])
+    fetchDocs()
+  }, [])
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file || !user) return
+    if (!file || !userId) return
 
-    const toastId = toast.loading('Téléchargement du document...')
+    const toastId = toast.loading('Envoi du document…')
     try {
-      const fileName = `${user.id}/${Date.now()}-${file.name}`
-      
-      // Upload vers Supabase Storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('documents')
-        .upload(fileName, file)
-      
-      if (uploadError) throw uploadError
-      
-      // Récupérer l'URL publique
-      const { data: { publicUrl } } = supabase.storage
-        .from('documents')
-        .getPublicUrl(fileName)
-      
-      // Créer l'entrée en base
-      const { error: dbError } = await supabase
-        .from('documents')
-        .insert({
-          user_id: user.id,
-          name: file.name,
-          url: publicUrl,
-          type: 'personal',
-          size: `${(file.size / (1024 * 1024)).toFixed(2)} MB`
-        })
-      
-      if (dbError) throw dbError
-      
-      toast.success('Document ajouté avec succès', { id: toastId })
-      fetchDocs()
+      const formData = new FormData()
+      formData.append('owner', userId)
+      formData.append('name', file.name)
+      formData.append('type', 'personal')
+      formData.append('size', String(file.size))
+      formData.append('file', file)
+      const created = await pb.collection('documents').create<Doc>(formData)
+      setDocs(prev => [created, ...prev])
+      toast.success('Document ajouté', { id: toastId })
     } catch (error) {
-      console.error(error)
-      toast.error('Erreur lors du téléchargement', { id: toastId })
+      toast.error(pbErrorMessage(error, 'Erreur lors de l’envoi'), { id: toastId })
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = ''
     }
-    
-    // Reset input
-    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
-  const handleDelete = async (id: string, url: string) => {
-    if (!confirm('Voulez-vous vraiment supprimer ce document ?')) return
-    
+  const handleDelete = async (doc: Doc) => {
+    if (!confirm(`Supprimer « ${doc.name} » ?`)) return
+
     try {
-      // Supprimer de la base
-      const { error } = await supabase
-        .from('documents')
-        .delete()
-        .eq('id', id)
-      
-      if (error) throw error
-      
-      setDocs(prev => prev.filter(d => d.id !== id))
+      // Deleting the record also deletes the stored file.
+      await pb.collection('documents').delete(doc.id)
+      setDocs(prev => prev.filter(d => d.id !== doc.id))
       toast.success('Document supprimé')
     } catch (error) {
-      toast.error('Erreur lors de la suppression')
+      toast.error(pbErrorMessage(error, 'Erreur lors de la suppression'))
     }
   }
 
   const filteredDocs = docs.filter(d => d.name.toLowerCase().includes(filter.toLowerCase()))
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Documents</h1>
-          <p className="text-muted-foreground">Gérez vos fichiers personnels et accédez aux ressources de l'asso.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Input 
-            placeholder="Rechercher..." 
+    <div className="space-y-10">
+      <PageHeader title="Documents" description="Gérez vos fichiers personnels et accédez aux ressources de l'association.">
+        {/* Search and add are two bands of the same height; the search band turns violet while typing. */}
+        <div className="group shape-hover relative w-full [--band-inset:0px] [--rest:hsl(var(--panel))] sm:w-[260px]" style={shapeFor('docs-search')}>
+          <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground group-hover:text-foreground group-focus-within:text-foreground" />
+          <Input
+            placeholder="Rechercher…"
+            aria-label="Rechercher un document"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="w-full sm:w-[250px] bg-background"
+            className="h-10 bg-transparent pl-10 pr-4 shadow-none placeholder:transition-colors focus-visible:ring-0 group-hover:placeholder:text-foreground focus:placeholder:text-foreground"
           />
-          <Button onClick={() => fileInputRef.current?.click()}>
-            <Upload className="mr-2 h-4 w-4" />
-            Ajouter
-          </Button>
-          <input type="file" ref={fileInputRef} className="hidden" onChange={handleUpload} />
         </div>
-      </div>
+        <Button onClick={() => fileInputRef.current?.click()} className="h-10 w-full justify-between gap-8 px-4 font-normal sm:w-auto">
+          Ajouter un document
+          <span aria-hidden="true" className="text-lg leading-none">+</span>
+        </Button>
+        <input type="file" ref={fileInputRef} className="hidden" onChange={handleUpload} />
+      </PageHeader>
 
       <Tabs defaultValue="personal" className="w-full">
-        <TabsList className="mb-4 bg-muted/50 p-1">
-          <TabsTrigger value="personal" className="px-6">Mes Documents</TabsTrigger>
-          <TabsTrigger value="shared" className="px-6">Documents Communs</TabsTrigger>
+        <TabsList className="mb-6 h-auto gap-1 bg-transparent p-0 text-foreground">
+          <TabsTrigger value="personal" className="shape-hover relative px-5 py-2 font-normal data-[state=active]:bg-transparent data-[state=active]:shadow-none" style={shapeFor('docs-personal')}>Mes documents</TabsTrigger>
+          <TabsTrigger value="shared" className="shape-hover relative px-5 py-2 font-normal data-[state=active]:bg-transparent data-[state=active]:shadow-none" style={shapeFor('docs-shared')}>Documents communs</TabsTrigger>
         </TabsList>
-        
+
         <TabsContent value="personal">
-          <DocGrid 
-            docs={filteredDocs.filter(d => d.type === 'personal')} 
+          <DocList
+            docs={filteredDocs.filter(d => d.type === 'personal')}
             onDelete={handleDelete}
             loading={loading}
           />
         </TabsContent>
-        
+
         <TabsContent value="shared">
-          <DocGrid 
-            docs={filteredDocs.filter(d => d.type === 'shared')} 
+          <DocList
+            docs={filteredDocs.filter(d => d.type === 'shared')}
             isShared
             loading={loading}
           />
@@ -172,66 +154,48 @@ export default function Documents() {
   )
 }
 
-function DocGrid({ docs, onDelete, isShared, loading }: { docs: Doc[], onDelete?: (id: string, url: string) => void, isShared?: boolean, loading: boolean }) {
+function DocList({ docs, onDelete, isShared, loading }: { docs: Doc[], onDelete?: (doc: Doc) => void, isShared?: boolean, loading: boolean }) {
   if (loading) {
-    return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {[1, 2, 3, 4].map(i => <div key={i} className="h-32 rounded-xl bg-muted animate-pulse" />)}
-      </div>
-    )
+    return <p className="py-6 text-sm text-muted-foreground">Chargement des documents…</p>
   }
 
   if (docs.length === 0) {
     return (
-      <Card className="flex flex-col items-center justify-center p-12 text-center border-dashed border-2">
-        <FileText className="h-12 w-12 text-muted-foreground mb-4 opacity-20" />
-        <CardTitle className="text-xl mb-1">Aucun document trouvé</CardTitle>
-        <CardDescription>
-          {isShared ? "Il n'y a pas encore de document partagé." : "Commencez par ajouter votre premier document."}
-        </CardDescription>
-      </Card>
+      <div className="py-10">
+        <p className="text-2xl font-medium tracking-tight">Aucun document</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {isShared ? "Il n'y a pas encore de document partagé." : 'Commencez par ajouter votre premier document.'}
+        </p>
+      </div>
     )
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {docs.map((doc) => (
-        <Card key={doc.id} className="group relative overflow-hidden transition-all hover:shadow-lg border-border/50">
-          <CardContent className="p-4">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                <File className="h-6 w-6" />
-              </div>
+    <div>
+      <div className="hidden grid-cols-[1fr_6rem_7rem_auto] gap-6 py-2 text-sm text-muted-foreground md:grid">
+        <span>Nom</span>
+        <span>Taille</span>
+        <span>Ajouté le</span>
+        <span className="sr-only">Actions</span>
+      </div>
+      <ul>
+        {docs.map((doc) => (
+          <li key={doc.id} className="grid gap-x-6 gap-y-1 py-3 md:grid-cols-[1fr_6rem_7rem_auto] md:items-baseline">
+            <span className="truncate font-medium" title={doc.name}>
+              {doc.name}
+            </span>
+            <span className="text-sm text-muted-foreground">{doc.size ? formatSize(doc.size) : '—'}</span>
+            <span className="text-sm text-muted-foreground">{new Date(doc.created).toLocaleDateString('fr-FR')}</span>
+            <span className="flex flex-wrap gap-x-4 gap-y-1 pt-1 md:justify-end md:pt-0">
+              <TextAction onClick={() => openDoc(doc)}>Ouvrir</TextAction>
+              <TextAction onClick={() => downloadDoc(doc)}>Télécharger</TextAction>
               {!isShared && onDelete && (
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => onDelete(doc.id, doc.url)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                <TextAction tone="danger" onClick={() => onDelete(doc)}>Supprimer</TextAction>
               )}
-            </div>
-            <div className="space-y-1">
-              <h3 className="font-semibold text-sm truncate pr-8" title={doc.name}>{doc.name}</h3>
-              <div className="flex items-center justify-between text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
-                <span>{doc.size}</span>
-                <span>{new Date(doc.created_at).toLocaleDateString()}</span>
-              </div>
-            </div>
-            <div className="mt-4 flex gap-2">
-              <Button variant="outline" size="sm" className="w-full text-xs h-8" asChild>
-                <a href={doc.url} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="mr-1 h-3 w-3" />
-                  Ouvrir
-                </a>
-              </Button>
-              <Button size="sm" className="w-full text-xs h-8" asChild>
-                <a href={doc.url} download={doc.name}>
-                  <Download className="mr-1 h-3 w-3" />
-                  Télécharger
-                </a>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
