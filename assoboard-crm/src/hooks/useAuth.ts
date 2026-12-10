@@ -45,12 +45,16 @@ export function useAuth() {
     if (error) throw error
   }
 
-  const register = async (email: string, password: string, name?: string) => {
+  const register = async (email: string, password: string, firstName: string, lastName?: string) => {
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: { full_name: name }
+        data: {
+          first_name: firstName,
+          last_name: lastName ?? null,
+          full_name: [firstName, lastName].filter(Boolean).join(' ')
+        }
       }
     })
     if (error) throw error

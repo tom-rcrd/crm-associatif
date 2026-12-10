@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
-import { FileText, Trash2, Download, Search, File, Upload, ExternalLink } from 'lucide-react'
-import { Card, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
+import { PageHeader, TextAction } from '@/components/editorial'
 import { toast } from 'sonner'
 
 interface Doc {
@@ -125,44 +124,38 @@ export default function Documents() {
   const filteredDocs = docs.filter(d => d.name.toLowerCase().includes(filter.toLowerCase()))
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Documents</h1>
-          <p className="text-muted-foreground">Gérez vos fichiers personnels et accédez aux ressources de l'asso.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Input 
-            placeholder="Rechercher..." 
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="w-full sm:w-[250px] bg-background"
-          />
-          <Button onClick={() => fileInputRef.current?.click()}>
-            <Upload className="mr-2 h-4 w-4" />
-            Ajouter
-          </Button>
-          <input type="file" ref={fileInputRef} className="hidden" onChange={handleUpload} />
-        </div>
-      </div>
+    <div className="space-y-10">
+      <PageHeader title="Documents" description="Gérez vos fichiers personnels et accédez aux ressources de l'association.">
+        <Input
+          placeholder="Rechercher…"
+          aria-label="Rechercher un document"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          className="w-full sm:w-[240px]"
+        />
+        <Button onClick={() => fileInputRef.current?.click()} className="font-normal">
+          Ajouter un document
+        </Button>
+        <input type="file" ref={fileInputRef} className="hidden" onChange={handleUpload} />
+      </PageHeader>
 
       <Tabs defaultValue="personal" className="w-full">
-        <TabsList className="mb-4 bg-muted/50 p-1">
-          <TabsTrigger value="personal" className="px-6">Mes Documents</TabsTrigger>
-          <TabsTrigger value="shared" className="px-6">Documents Communs</TabsTrigger>
+        <TabsList className="mb-6 h-auto gap-1 bg-transparent p-0 text-foreground">
+          <TabsTrigger value="personal" className="px-5 py-2 font-normal hover:bg-foreground/5 data-[state=active]:bg-mint data-[state=active]:hover:bg-mint">Mes documents</TabsTrigger>
+          <TabsTrigger value="shared" className="px-5 py-2 font-normal hover:bg-foreground/5 data-[state=active]:bg-mint data-[state=active]:hover:bg-mint">Documents communs</TabsTrigger>
         </TabsList>
-        
+
         <TabsContent value="personal">
-          <DocGrid 
-            docs={filteredDocs.filter(d => d.type === 'personal')} 
+          <DocList
+            docs={filteredDocs.filter(d => d.type === 'personal')}
             onDelete={handleDelete}
             loading={loading}
           />
         </TabsContent>
-        
+
         <TabsContent value="shared">
-          <DocGrid 
-            docs={filteredDocs.filter(d => d.type === 'shared')} 
+          <DocList
+            docs={filteredDocs.filter(d => d.type === 'shared')}
             isShared
             loading={loading}
           />
@@ -172,66 +165,48 @@ export default function Documents() {
   )
 }
 
-function DocGrid({ docs, onDelete, isShared, loading }: { docs: Doc[], onDelete?: (id: string, url: string) => void, isShared?: boolean, loading: boolean }) {
+function DocList({ docs, onDelete, isShared, loading }: { docs: Doc[], onDelete?: (id: string, url: string) => void, isShared?: boolean, loading: boolean }) {
   if (loading) {
-    return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {[1, 2, 3, 4].map(i => <div key={i} className="h-32 rounded-xl bg-muted animate-pulse" />)}
-      </div>
-    )
+    return <p className="py-6 text-sm text-muted-foreground">Chargement des documents…</p>
   }
 
   if (docs.length === 0) {
     return (
-      <Card className="flex flex-col items-center justify-center p-12 text-center border-dashed border-2">
-        <FileText className="h-12 w-12 text-muted-foreground mb-4 opacity-20" />
-        <CardTitle className="text-xl mb-1">Aucun document trouvé</CardTitle>
-        <CardDescription>
-          {isShared ? "Il n'y a pas encore de document partagé." : "Commencez par ajouter votre premier document."}
-        </CardDescription>
-      </Card>
+      <div className="py-10">
+        <p className="text-2xl font-medium tracking-tight">Aucun document</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {isShared ? "Il n'y a pas encore de document partagé." : 'Commencez par ajouter votre premier document.'}
+        </p>
+      </div>
     )
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {docs.map((doc) => (
-        <Card key={doc.id} className="group relative overflow-hidden transition-all hover:shadow-lg border-border/50">
-          <CardContent className="p-4">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                <File className="h-6 w-6" />
-              </div>
+    <div>
+      <div className="hidden grid-cols-[1fr_6rem_7rem_auto] gap-6 py-2 text-sm text-muted-foreground md:grid">
+        <span>Nom</span>
+        <span>Taille</span>
+        <span>Ajouté le</span>
+        <span className="sr-only">Actions</span>
+      </div>
+      <ul>
+        {docs.map((doc, i) => (
+          <li key={doc.id} className="grid gap-x-6 gap-y-1 py-3 md:grid-cols-[1fr_6rem_7rem_auto] md:items-baseline">
+            <span className="truncate font-medium" title={doc.name}>
+              {doc.name}
+            </span>
+            <span className="text-sm tabular-nums text-muted-foreground">{doc.size}</span>
+            <span className="text-sm tabular-nums text-muted-foreground">{new Date(doc.created_at).toLocaleDateString('fr-FR')}</span>
+            <span className="flex flex-wrap gap-x-4 gap-y-1 pt-1 md:justify-end md:pt-0">
+              <TextAction href={doc.url} external>Ouvrir</TextAction>
+              <TextAction href={doc.url} download={doc.name}>Télécharger</TextAction>
               {!isShared && onDelete && (
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => onDelete(doc.id, doc.url)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                <TextAction tone="danger" onClick={() => onDelete(doc.id, doc.url)}>Supprimer</TextAction>
               )}
-            </div>
-            <div className="space-y-1">
-              <h3 className="font-semibold text-sm truncate pr-8" title={doc.name}>{doc.name}</h3>
-              <div className="flex items-center justify-between text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
-                <span>{doc.size}</span>
-                <span>{new Date(doc.created_at).toLocaleDateString()}</span>
-              </div>
-            </div>
-            <div className="mt-4 flex gap-2">
-              <Button variant="outline" size="sm" className="w-full text-xs h-8" asChild>
-                <a href={doc.url} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="mr-1 h-3 w-3" />
-                  Ouvrir
-                </a>
-              </Button>
-              <Button size="sm" className="w-full text-xs h-8" asChild>
-                <a href={doc.url} download={doc.name}>
-                  <Download className="mr-1 h-3 w-3" />
-                  Télécharger
-                </a>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

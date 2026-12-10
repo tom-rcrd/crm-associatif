@@ -6,6 +6,13 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
+    // Flat surfaces (no shadows), soft rounded boxes.
+    borderRadius: {
+      none: '0', sm: '0.375rem', DEFAULT: '0.5rem', md: '0.5rem', lg: '0.75rem', xl: '1rem', '2xl': '1.25rem', '3xl': '1.5rem', full: '9999px'
+    },
+    boxShadow: {
+      none: 'none', sm: 'none', DEFAULT: 'none', md: 'none', lg: 'none', xl: 'none', '2xl': 'none', inner: 'none'
+    },
     extend: {
       colors: {
         border: 'hsl(var(--border))',
@@ -51,6 +58,19 @@ export default {
           border: 'hsl(var(--sidebar-border))',
           ring: 'hsl(var(--sidebar-ring))'
         },
+        ink: 'hsl(var(--foreground))',
+        surface: 'hsl(var(--surface))',
+        paper: 'hsl(var(--background))',
+        signal: {
+          DEFAULT: 'hsl(var(--signal))',
+          ink: 'hsl(var(--signal-ink))'
+        },
+        mint: 'hsl(var(--mint))',
+        azure: 'hsl(var(--azure))',
+        olive: 'hsl(var(--olive))',
+        mustard: 'hsl(var(--mustard))',
+        navy: 'hsl(var(--navy))',
+        rose: 'hsl(var(--rose))',
         chart: {
           '1': 'hsl(var(--chart-1))',
           '2': 'hsl(var(--chart-2))',
@@ -59,11 +79,7 @@ export default {
           '5': 'hsl(var(--chart-5))'
         }
       },
-      borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)'
-      },
+
       fontFamily: {
         sans: ['var(--font-sans)'],
         serif: ['var(--font-serif)'],
