@@ -79,7 +79,10 @@ export default {
         status: {
           ok: 'hsl(var(--status-ok))',
           warn: 'hsl(var(--status-warn))',
-          down: 'hsl(var(--status-down))'
+          down: 'hsl(var(--status-down))',
+          good: 'hsl(var(--status-good))',
+          fair: 'hsl(var(--status-fair))',
+          poor: 'hsl(var(--status-poor))'
         },
         chart: {
           '1': 'hsl(var(--chart-1))',

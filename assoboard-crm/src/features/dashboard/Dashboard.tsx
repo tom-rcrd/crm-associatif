@@ -5,19 +5,24 @@ import ConnectionWidget from './ConnectionWidget'
 import WeatherWidget from './WeatherWidget'
 import { DashboardSearch } from './DashboardSearch'
 import type { ToolKey } from '@/lib/modules'
+import { useMembers } from '@/hooks/useMembers'
 
 /**
  * Home page. Each member chooses its widgets on the Modules page (`hidden` lists those they hide);
  * the treasury figure only shows while the association uses the Treasury tool.
  */
-export default function Dashboard({ hidden, isToolOn, onOpenTool, name }: {
+export default function Dashboard({ hidden, isToolOn, onOpenTool, onOpenMembers, name }: {
   hidden: string[]
   isToolOn: (key: ToolKey) => boolean
   onOpenTool: (key: ToolKey) => void
+  onOpenMembers: () => void
   name?: string
 }) {
   const showTreasury = isToolOn('treasury')
-  const [stats, setStats] = useState({ members: 0, balance: 0, events: 3 })
+  const [stats, setStats] = useState({ balance: 0, events: 3 })
+  // The same list as the Members page, so the count always matches it.
+  const { members } = useMembers()
+  const admins = members?.filter((m) => m.role === 'admin').length ?? 0
   const shown = (key: string) => !hidden.includes(key)
   const [query, setQuery] = useState('')
   const searching = query.trim() !== ''
@@ -53,11 +58,19 @@ export default function Dashboard({ hidden, isToolOn, onOpenTool, name }: {
                   <p className="mt-2 text-sm text-muted-foreground">+12 % par rapport au mois dernier</p>
                 </div>
               )}
-              <div className="rotate-[0.5deg] bg-panel p-5">
-                <p className="text-sm text-muted-foreground">Membres actifs</p>
-                <p className="mt-2 text-5xl font-medium tracking-tight">{stats.members || 42}</p>
-                <p className="mt-2 text-sm text-muted-foreground">3 nouveaux cette semaine</p>
-              </div>
+              {/* Opens the Members page, where the same list is shown. */}
+              <button
+                type="button"
+                onClick={onOpenMembers}
+                className="group rotate-[0.5deg] bg-panel p-5 text-left transition-transform duration-200 hover:rotate-0 focus-visible:rotate-0 focus-visible:outline-none"
+              >
+                <p className="text-sm text-muted-foreground">Membres</p>
+                <p className="mt-2 text-5xl font-medium tracking-tight">{members === null ? '…' : members.length}</p>
+                <p className="mt-2 flex items-center justify-between text-sm text-muted-foreground">
+                  {members === null ? 'Chargement…' : `${admins} admin${admins > 1 ? 's' : ''}`}
+                  <span aria-hidden="true" className="text-lg leading-none text-foreground transition-transform duration-200 group-hover:rotate-90">+</span>
+                </p>
+              </button>
               <div className="-rotate-[0.3deg] bg-panel p-5">
                 <p className="text-sm text-muted-foreground">Événements à venir</p>
                 <p className="mt-2 text-5xl font-medium tracking-tight">{stats.events}</p>

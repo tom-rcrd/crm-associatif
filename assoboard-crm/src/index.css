@@ -52,6 +52,8 @@
     --peach-ink: 18 70% 36%;        /* #9C3E1B, 6.4:1 on paper */
     --sage: 100 30% 68%;            /* #A6C79A — pastel green, greyer than seafoam */
     --sage-ink: 100 35% 28%;        /* #3A6130, 6.9:1 on paper */
+    --aqua: 190 60% 66%;            /* #6CCDE0 — pastel cyan, between azure and seafoam */
+    --aqua-ink: 192 80% 27%;        /* #0E6A7C */
     --rose-ink: 327 60% 38%;        /* #9B275F, 6.9:1 on paper */
     --red: 0 85% 68%;               /* #F57070 — bright red, for log out */
     --red-ink: 0 65% 40%;           /* #A82424 */
@@ -68,6 +70,10 @@
     --status-ok: 142 72% 42%;       /* green */
     --status-warn: 32 98% 52%;      /* orange */
     --status-down: 3 85% 52%;       /* red */
+    /* Connection grades: very good = ok (green), then good, fair, poor; cut = down (red). */
+    --status-good: 88 60% 45%;      /* yellow-green */
+    --status-fair: 45 95% 50%;      /* amber */
+    --status-poor: 22 95% 52%;      /* deep orange */
 
     --chart-1: var(--azure);
     --chart-2: var(--mint);
@@ -127,6 +133,8 @@
     --peach-ink: 20 85% 76%;
     --sage: 100 22% 48%;
     --sage-ink: 100 30% 68%;
+    --aqua: 190 45% 50%;
+    --aqua-ink: 190 60% 72%;
     --rose-ink: 327 75% 78%;
     --red: 0 50% 55%;
     --red-ink: 0 75% 75%;
@@ -170,6 +178,12 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+  }
+
+  /* Selected text takes the colour of the open page (--violet is set per page on the root). */
+  ::selection {
+    background-color: hsl(var(--violet));
+    color: hsl(var(--foreground));
   }
 }
 

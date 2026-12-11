@@ -89,9 +89,15 @@ export function useAuth() {
     if (email) await pb.collection('users').authWithPassword(email, password)
   }
 
+  /** Confirmed by the current password (pb_hooks/account.pb.js), then signed in again with the new address. */
+  const changeEmail = async (email: string, password: string) => {
+    const r = await pb.send<{ email: string }>('/api/aboard/me/email', { method: 'POST', body: { email, password } })
+    await pb.collection('users').authWithPassword(r.email, password)
+  }
+
   const logout = async () => {
     pb.authStore.clear()
   }
 
-  return { user, loading, login, register, logout, setHiddenWidgets, updateProfile, changePassword, isAuthenticated: !!user }
+  return { user, loading, login, register, logout, setHiddenWidgets, updateProfile, changePassword, changeEmail, isAuthenticated: !!user }
 }

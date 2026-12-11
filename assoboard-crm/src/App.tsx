@@ -26,6 +26,8 @@ import Documents from './features/documents/Documents'
 import Treasury from './features/treasury/Treasury'
 import Plans from './features/plans/Plans'
 import Settings from './features/settings/Settings'
+import Members from './features/members/Members'
+import { PageErrorBoundary } from './components/page-error'
 import Inventory from './features/inventory/Inventory'
 import Modules from './features/modules/Modules'
 import Profile from './features/profile/Profile'
@@ -158,7 +160,7 @@ const ACCOUNT_ITEM = 'relative cursor-pointer rounded-none px-4 py-3 text-base s
 /** Sidebar entries (navigation and Modules): a band on hover, a plain tilted band when selected. */
 const NAV_BUTTON = 'relative h-auto overflow-visible rounded-none px-4 py-3 text-base shape-hover hover:bg-transparent hover:text-foreground focus-visible:ring-0 active:bg-transparent data-[active=true]:bg-transparent data-[active=true]:font-normal data-[active=true]:text-foreground'
 
-type TabId = 'dashboard' | ToolKey | 'modules' | 'profile' | 'settings'
+type TabId = 'dashboard' | 'members' | ToolKey | 'modules' | 'profile' | 'settings'
 
 /**
  * Each tool page has its own colour, test for now: its sidebar entry always shows it, and while the
@@ -170,6 +172,8 @@ const PAGE_COLORS: Partial<Record<TabId, string>> = {
   treasury: 'seafoam',
   dashboard: 'rose',
   plans: 'lavender',
+  members: 'sage',
+  inventory: 'aqua',
   modules: 'butter',
   profile: 'peach',
   settings: 'lime',
@@ -188,12 +192,14 @@ function AppContent({
   setHiddenWidgets,
   updateProfile,
   changePassword,
+  changeEmail,
 }: {
   user: AuthUser
   logout: () => Promise<void>
   setHiddenWidgets: (hidden: string[]) => Promise<void>
   updateProfile: (profile: { firstName: string; lastName: string; avatar?: File | null }) => Promise<void>
   changePassword: (oldPassword: string, password: string) => Promise<void>
+  changeEmail: (email: string, password: string) => Promise<void>
 }) {
   const [chosenTab, setActiveTab] = useState<TabId>('dashboard')
   // Set when an account menu entry is chosen: the menu then closes without focusing the account button again,
@@ -220,6 +226,8 @@ function AppContent({
 
   const nav = [
     { id: 'dashboard' as TabId, label: 'Tableau de bord' },
+    // Always there: every association has members, it is not a tool to switch on.
+    { id: 'members' as TabId, label: 'Membres' },
     ...TOOLS.filter((t) => modules.isOn(t.key)).map((t) => ({ id: t.key as TabId, label: t.label })),
   ]
 
@@ -292,11 +300,13 @@ function AppContent({
 
         <SidebarInset className="relative flex flex-col overflow-hidden bg-surface">
           <DotField />
-          <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-6">
+          {/* pt-2 moves the centred row down 4px, so the middle of the date and of the account name
+              lines up with the middle of the "aBoard" title of the sidebar. */}
+          <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-6 pt-2">
             <div className="flex items-center gap-3">
               {/* Needed on mobile only, where the sidebar is hidden */}
               <SidebarTrigger className="-ml-2 md:hidden" />
-              <span className="text-sm">{today}</span>
+              <span className="text-base">{today}</span>
             </div>
             {/* Account: who is signed in; a click opens its actions. */}
             <DropdownMenu>
@@ -340,9 +350,11 @@ function AppContent({
           <main className="relative flex-1 overflow-y-auto [scrollbar-gutter:stable] px-6 py-8 md:px-10 md:py-10">
             {/* Every page sits in a box the colour of the sidebar, over the grey dotted background. */}
             <div key={activeTab} className="mx-auto max-w-6xl bg-sidebar p-6 animate-in fade-in duration-300 md:p-10">
+              <PageErrorBoundary>
               {activeTab === 'dashboard' && (
-                <Dashboard hidden={user.hiddenWidgets} isToolOn={modules.isOn} onOpenTool={setActiveTab} name={user.displayName} />
+                <Dashboard hidden={user.hiddenWidgets} isToolOn={modules.isOn} onOpenTool={setActiveTab} onOpenMembers={() => setActiveTab('members')} name={user.displayName} />
               )}
+              {activeTab === 'members' && <Members user={user} />}
               {activeTab === 'documents' && <Documents />}
               {activeTab === 'treasury' && <Treasury />}
               {activeTab === 'plans' && <Plans />}
@@ -357,8 +369,9 @@ function AppContent({
                   onToggleWidget={toggleWidget}
                 />
               )}
-              {activeTab === 'profile' && <Profile user={user} onSave={updateProfile} onChangePassword={changePassword} />}
+              {activeTab === 'profile' && <Profile user={user} onSave={updateProfile} onChangePassword={changePassword} onChangeEmail={changeEmail} />}
               {activeTab === 'settings' && <Settings key={association.name} user={user} associationName={association.name} onRenameAssociation={association.setName} />}
+              </PageErrorBoundary>
             </div>
           </main>
         </SidebarInset>
@@ -368,7 +381,7 @@ function AppContent({
 }
 
 function AppRouter() {
-  const { user, loading, login, register, logout, setHiddenWidgets, updateProfile, changePassword } = useAuth()
+  const { user, loading, login, register, logout, setHiddenWidgets, updateProfile, changePassword, changeEmail } = useAuth()
 
   if (loading) {
     return (
@@ -393,6 +406,7 @@ function AppRouter() {
             setHiddenWidgets={setHiddenWidgets}
             updateProfile={updateProfile}
             changePassword={changePassword}
+            changeEmail={changeEmail}
           />
         )}
       />

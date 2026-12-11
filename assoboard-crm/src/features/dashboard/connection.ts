@@ -56,10 +56,67 @@ export function checkLevel(c: NetworkCheck): Level {
   return 'ok'
 }
 
+/** Overall grade of the connection, from best to worst; "pending" until the first measurement. */
+export type Quality = 'great' | 'good' | 'fair' | 'poor' | 'down' | 'pending'
+
+export const QUALITY_LABEL: Record<Quality, string> = {
+  great: 'Très bonne',
+  good: 'Bonne',
+  fair: 'Moyenne',
+  poor: 'Mauvaise',
+  down: 'Coupée',
+  pending: 'En attente',
+}
+
+/**
+ * Grade limits per measure: [very good, good, fair]; beyond the last one it is poor. Each measure
+ * is graded on its own and the connection takes the worst grade. Tune here.
+ */
+export const GRADES = {
+  latencyMs: [30, 60, 100],      // at or below
+  jitterMs: [5, 15, 30],         // at or below
+  lossPct: [0.5, 2, 5],          // below
+  downloadMbps: [100, 30, 10],   // at or above (recent speed test only)
+}
+
+const RANK: Quality[] = ['great', 'good', 'fair', 'poor']
+const worse = (a: Quality, b: Quality) => (RANK.indexOf(a) >= RANK.indexOf(b) ? a : b)
+const gradeUp = (v: number, [a, b, c]: number[]): Quality => (v <= a ? 'great' : v <= b ? 'good' : v <= c ? 'fair' : 'poor')
+const gradeLoss = (v: number, [a, b, c]: number[]): Quality => (v < a ? 'great' : v < b ? 'good' : v < c ? 'fair' : 'poor')
+const gradeDown = (v: number, [a, b, c]: number[]): Quality => (v >= a ? 'great' : v >= b ? 'good' : v >= c ? 'fair' : 'poor')
+
+/** Grade from the figures at hand (null = not measured); reasons name what pulls it to fair or poor. */
+function grade(m: { latencyMs: number | null; jitterMs: number | null; lossPct: number | null; downloadMbps: number | null }): { quality: Quality; reasons: string[] } {
+  let quality: Quality = 'great'
+  const reasons: string[] = []
+  const take = (q: Quality, reason: string) => {
+    quality = worse(q, quality)
+    if (q === 'fair' || q === 'poor') reasons.push(reason)
+  }
+  if (m.latencyMs !== null) take(gradeUp(m.latencyMs, GRADES.latencyMs), `Latence élevée (${fmt(m.latencyMs)} ms).`)
+  if (m.jitterMs !== null) take(gradeUp(m.jitterMs, GRADES.jitterMs), `Latence instable (gigue ${fmt(m.jitterMs)} ms).`)
+  if (m.lossPct !== null) take(gradeLoss(m.lossPct, GRADES.lossPct), `Paquets perdus (${fmt(m.lossPct)} %).`)
+  if (m.downloadMbps !== null) take(gradeDown(m.downloadMbps, GRADES.downloadMbps), `Débit faible (${fmt(m.downloadMbps)} Mbit/s).`)
+  return { quality, reasons }
+}
+
+/** Level of a grade, for the 24-hour strip and anything that only needs three states. */
+const LEVEL: Record<Quality, Level> = { great: 'ok', good: 'ok', fair: 'warn', poor: 'warn', down: 'down', pending: 'warn' }
+
 export interface Status {
+  quality: Quality
   level: Level
   label: string
   reasons: string[]
+}
+
+const status = (quality: Quality, reasons: string[] = []): Status =>
+  ({ quality, level: LEVEL[quality], label: QUALITY_LABEL[quality], reasons })
+
+/** Download speed of a speed test from the last two hours, or null. */
+const recentDownload = (checks: NetworkCheck[]) => {
+  const speed = checks.find((c) => c.kind === 'speed' && c.download_mbps > 0)
+  return speed && minutesAgo(speed.created) < 120 ? speed.download_mbps : null
 }
 
 /** Live figures over the samples of the last 5 minutes. */
@@ -85,69 +142,47 @@ export const isLiveFresh = (live: LiveState | null) =>
 export function computeStatus(checks: NetworkCheck[], live: LiveState | null = null): Status {
   if (isLiveFresh(live)) return liveStatus(checks, live!)
   const latest = checks[0]
-  if (!latest) return { level: 'warn', label: 'En attente', reasons: ['La première mesure arrive dans quelques secondes.'] }
+  if (!latest) return status('pending', ['La première mesure arrive dans quelques secondes.'])
 
   if (!latest.online) {
     const since = checks.find((c) => c.online)
-    return {
-      level: 'down',
-      label: 'Coupée',
-      reasons: [since ? `Plus d’accès à internet depuis ${formatTime(nextAfter(checks, since).created)}.` : 'Internet est injoignable.'],
-    }
+    return status('down', [since ? `Plus d’accès à internet depuis ${formatTime(nextAfter(checks, since).created)}.` : 'Internet est injoignable.'])
   }
 
-  const reasons: string[] = []
-  if (minutesAgo(latest.created) > THRESHOLDS.staleMinutes) reasons.push('Les mesures sont interrompues.')
-  if (latest.latency_ms > THRESHOLDS.latencyMs) reasons.push(`Latence élevée (${fmt(latest.latency_ms)} ms).`)
-  if (latest.jitter_ms > THRESHOLDS.jitterMs) reasons.push(`Latence instable (gigue ${fmt(latest.jitter_ms)} ms).`)
-  if (latest.loss_pct >= THRESHOLDS.lossPct) reasons.push(`Paquets perdus (${fmt(latest.loss_pct)} %).`)
-
-  const speed = checks.find((c) => c.kind === 'speed' && c.download_mbps > 0)
-  if (speed && minutesAgo(speed.created) < 120 && speed.download_mbps < THRESHOLDS.downloadMbps) {
-    reasons.push(`Débit faible (${fmt(speed.download_mbps)} Mbit/s).`)
+  let { quality, reasons } = grade({
+    latencyMs: latest.latency_ms,
+    jitterMs: latest.jitter_ms,
+    lossPct: latest.loss_pct,
+    downloadMbps: recentDownload(checks),
+  })
+  // Old figures or a recent outage: the connection cannot be rated better than fair.
+  if (minutesAgo(latest.created) > THRESHOLDS.staleMinutes) {
+    quality = worse('fair', quality)
+    reasons = [...reasons, 'Les mesures sont interrompues.']
   }
-
   const lastOutage = checks.find((c) => !c.online)
   if (lastOutage && minutesAgo(lastOutage.created) < THRESHOLDS.recoveredMinutes) {
-    reasons.push(`Coupure récente, connexion rétablie à ${formatTime(nextAfter(checks, lastOutage).created)}.`)
+    quality = worse('fair', quality)
+    reasons = [...reasons, `Coupure récente, connexion rétablie à ${formatTime(nextAfter(checks, lastOutage).created)}.`]
   }
-
-  return reasons.length
-    ? { level: 'warn', label: 'Dégradée', reasons }
-    : { level: 'ok', label: 'Stable', reasons: [] }
+  return status(quality, reasons)
 }
 
 function liveStatus(checks: NetworkCheck[], live: LiveState): Status {
   const box = live.box
-  if (box && box.link && box.link !== 'Up') {
-    return { level: 'down', label: 'Coupée', reasons: ['La box n’a plus de signal sur la ligne.'] }
-  }
-  if (box && box.connection && box.connection !== 'Connected') {
-    return { level: 'down', label: 'Coupée', reasons: ['La box n’est plus connectée à internet.'] }
-  }
-  if (!live.online) {
-    return { level: 'down', label: 'Coupée', reasons: ['Internet ne répond plus.'] }
-  }
+  if (box && box.link && box.link !== 'Up') return status('down', ['La box n’a plus de signal sur la ligne.'])
+  if (box && box.connection && box.connection !== 'Connected') return status('down', ['La box n’est plus connectée à internet.'])
+  if (!live.online) return status('down', ['Internet ne répond plus.'])
 
-  const reasons: string[] = []
   const { jitterMs, lossPct } = liveStats(live)
-  if (live.latency_ms !== null && live.latency_ms > THRESHOLDS.latencyMs) reasons.push(`Latence élevée (${fmt(live.latency_ms)} ms).`)
-  if (jitterMs !== null && jitterMs > THRESHOLDS.jitterMs) reasons.push(`Latence instable (gigue ${fmt(jitterMs)} ms).`)
-  if (lossPct !== null && lossPct >= THRESHOLDS.lossPct) reasons.push(`Paquets perdus (${fmt(lossPct)} %).`)
-
-  const speed = checks.find((c) => c.kind === 'speed' && c.download_mbps > 0)
-  if (speed && minutesAgo(speed.created) < 120 && speed.download_mbps < THRESHOLDS.downloadMbps) {
-    reasons.push(`Débit faible (${fmt(speed.download_mbps)} Mbit/s).`)
-  }
+  let { quality, reasons } = grade({ latencyMs: live.latency_ms, jitterMs, lossPct, downloadMbps: recentDownload(checks) })
   const outage = live.samples.slice().reverse().find((s) => !s.online)
   const lastOutage = outage ? outage.t : checks.find((c) => !c.online)?.created
   if (lastOutage && minutesAgo(lastOutage) < THRESHOLDS.recoveredMinutes) {
-    reasons.push(`Coupure récente (${formatTime(lastOutage)}).`)
+    quality = worse('fair', quality)
+    reasons = [...reasons, `Coupure récente (${formatTime(lastOutage)}).`]
   }
-
-  return reasons.length
-    ? { level: 'warn', label: 'Dégradée', reasons }
-    : { level: 'ok', label: 'Stable', reasons: [] }
+  return status(quality, reasons)
 }
 
 /** "24 j 3 h", "5 h 12 min", "8 min". */

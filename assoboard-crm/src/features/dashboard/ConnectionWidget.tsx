@@ -5,11 +5,20 @@ import { Disclosure, Section, TextAction } from '@/components/editorial'
 import { cn } from '@/lib/utils'
 import {
   availability, computeStatus, fmt, formatDuration, isLiveFresh, liveStats, relative, timeline,
-  type Level, type LiveSample, type LiveState, type NetworkCheck,
+  type Level, type Quality, type LiveSample, type LiveState, type NetworkCheck,
 } from './connection'
 
 const LIVE_ID = 'networklive0001'
 const DOT: Record<Level, string> = { ok: 'bg-status-ok', warn: 'bg-status-warn', down: 'bg-status-down' }
+/** Colour of the overall grade, from green (very good) to red (cut). */
+const QUALITY_DOT: Record<Quality, string> = {
+  great: 'bg-status-ok',
+  good: 'bg-status-good',
+  fair: 'bg-status-fair',
+  poor: 'bg-status-poor',
+  down: 'bg-status-down',
+  pending: 'bg-foreground/20',
+}
 
 function Row({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
   return (
@@ -120,7 +129,7 @@ export default function ConnectionWidget() {
       title="Connexion internet"
       aside={loading ? undefined : (
         <span className="flex items-center gap-2 text-base text-foreground" role="status">
-          <span className={cn('h-3 w-3 shrink-0 rounded-full', DOT[status.level], fresh && 'animate-pulse')} aria-hidden="true" />
+          <span className={cn('h-3 w-3 shrink-0 rounded-full', QUALITY_DOT[status.quality], fresh && 'animate-pulse')} aria-hidden="true" />
           {status.label}
         </span>
       )}

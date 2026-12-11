@@ -6,6 +6,10 @@ export const pb = new PocketBase(window.location.origin)
 // The SDK cancels a request when an identical one starts; with several widgets loading
 // the same data (and React mounting twice in dev), that surfaced as false errors.
 pb.autoCancellation(false)
+// API answers are always live data: never take them from the browser cache. Without this, a stale
+// answer could stick (an /api route that did not exist yet answers with the app's HTML page, which
+// the browser kept and kept serving after the route appeared).
+pb.beforeSend = (url, options) => ({ url, options: { ...options, cache: 'no-store' } })
 
 export interface UserRecord extends RecordModel {
   email: string

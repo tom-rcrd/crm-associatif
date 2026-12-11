@@ -36,11 +36,11 @@ export default function Modules({ isAdmin, toolsLoaded, isToolOn, onToggleTool, 
 }) {
   return (
     <div className="space-y-12">
-      <PageHeader title="Modules" description="Ajoutez les outils dont votre association a besoin, retirez ceux qui ne servent pas." />
+      <PageHeader title="Modules" />
 
       <Section
         title="Outils de l’association"
-        aside={isAdmin ? 'Pour tous les membres' : 'Seuls les admins peuvent les changer'}
+        aside={isAdmin ? undefined : 'Seuls les admins peuvent les changer'}
       >
         <div className="space-y-2">
           {TOOLS.map((t) => (
@@ -55,12 +55,9 @@ export default function Modules({ isAdmin, toolsLoaded, isToolOn, onToggleTool, 
             />
           ))}
         </div>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Un outil retiré disparaît du menu ; ses données sont conservées et reviennent si on le rajoute.
-        </p>
       </Section>
 
-      <Section title="Mon accueil" aside="Rien que pour vous">
+      <Section title="Mon accueil">
         <div className="space-y-2">
           {WIDGETS.map((w) => (
             <SwitchRow
