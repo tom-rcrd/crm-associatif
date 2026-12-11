@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Eye, EyeOff, Copy, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Input } from '@/components/ui/input'
+import { BandInput } from '@/components/band-input'
 import { Label } from '@/components/ui/label'
 import { Req } from '@/components/editorial'
 import { cn } from '@/lib/utils'
@@ -13,7 +13,7 @@ const iconBtn = 'p-1.5 text-muted-foreground hover:text-foreground focus-visible
  * Password input with show/hide. In `create` mode it adds copy + generate
  * and the live list of security criteria.
  */
-export function PasswordField({ id = 'password', label = 'Mot de passe', value, onChange, mode, required = true, autoComplete }: {
+export function PasswordField({ id = 'password', label = 'Mot de passe', value, onChange, mode, required = true, autoComplete, shape }: {
   id?: string
   label?: string
   value: string
@@ -21,6 +21,8 @@ export function PasswordField({ id = 'password', label = 'Mot de passe', value, 
   mode: 'create' | 'login'
   required?: boolean
   autoComplete?: string
+  /** A fixed band shape, from shapeFor(); drawn from the field's id otherwise. */
+  shape?: React.CSSProperties
 }) {
   const [visible, setVisible] = useState(false)
   const create = mode === 'create'
@@ -48,18 +50,18 @@ export function PasswordField({ id = 'password', label = 'Mot de passe', value, 
         {label}
         {create && required && <Req />}
       </Label>
-      <div className="relative">
-        <Input
-          id={id}
-          type={visible ? 'text' : 'password'}
-          autoComplete={autoComplete ?? (create ? 'new-password' : 'current-password')}
-          className={padding}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          required={required}
-          minLength={create ? PASSWORD_MIN_LENGTH : undefined}
-        />
-        <div className="absolute inset-y-0 right-1 flex items-center">
+      <BandInput
+        shape={shape}
+        id={id}
+        type={visible ? 'text' : 'password'}
+        autoComplete={autoComplete ?? (create ? 'new-password' : 'current-password')}
+        className={padding}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required={required}
+        minLength={create ? PASSWORD_MIN_LENGTH : undefined}
+      >
+        <div className="absolute inset-y-0 right-2 flex items-center">
           {create && value && (
             <button type="button" onClick={handleCopy} className={iconBtn} aria-label="Copier le mot de passe" title="Copier">
               <Copy className="h-4 w-4" />
@@ -74,7 +76,7 @@ export function PasswordField({ id = 'password', label = 'Mot de passe', value, 
             </button>
           )}
         </div>
-      </div>
+      </BandInput>
       {create && (
         <ul className="grid grid-cols-1 gap-x-4 gap-y-1 pt-1 text-xs sm:grid-cols-2">
           {PASSWORD_CRITERIA.map(({ label, test }) => {

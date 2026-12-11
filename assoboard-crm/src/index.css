@@ -38,6 +38,25 @@
     --signal-ink: 12 85% 38%;       /* signal for small text, 4.9:1 on paper */
     --mint: 135 89% 71%;            /* #74F794 — kept for charts only */
     --violet: 264 50% 74%;          /* #B69CDE — accent: selection, highlight, confirmations */
+    --violet-ink: 264 45% 45%;      /* #6840A6 — violet for small text, 6.7:1 on paper */
+    /* Page colours (see PAGE_COLORS in App.tsx): each page sets --violet and --violet-ink to its own
+       pair, so its bands, highlights and violet text take that colour. Lavender is the default violet. */
+    --lavender: 264 50% 74%;
+    --lavender-ink: 264 45% 45%;
+    --azure-ink: 218 70% 40%;       /* #1F56AD, 6.3:1 on paper */
+    --seafoam: 162 50% 62%;         /* #6ACCAF — pastel like azure, rose and lavender */
+    --seafoam-ink: 162 70% 26%;     /* #147558, 5.6:1 on paper */
+    --butter: 46 80% 70%;           /* #F0D175 — pastel yellow, as light as the others */
+    --butter-ink: 40 85% 27%;       /* #7F570A, 6.1:1 on paper */
+    --peach: 20 85% 76%;            /* #F5AE8E — pastel orange */
+    --peach-ink: 18 70% 36%;        /* #9C3E1B, 6.4:1 on paper */
+    --sage: 100 30% 68%;            /* #A6C79A — pastel green, greyer than seafoam */
+    --sage-ink: 100 35% 28%;        /* #3A6130, 6.9:1 on paper */
+    --rose-ink: 327 60% 38%;        /* #9B275F, 6.9:1 on paper */
+    --red: 0 85% 68%;               /* #F57070 — bright red, for log out */
+    --red-ink: 0 65% 40%;           /* #A82424 */
+    --lime: 82 70% 60%;             /* #ACE060 — bright lime, for settings */
+    --lime-ink: 90 70% 26%;         /* #47711B */
     --panel: 60 9% 98%;             /* #FBFBFA — boxes on the grey main area */
     --azure: 218 93% 67%;           /* #5B95F9 */
     --olive: 74 27% 51%;            /* #93A35F */
@@ -96,6 +115,23 @@
     --ring: 60 5% 90%;
     --signal-ink: 12 100% 62%;
     --violet: 264 40% 62%;
+    --violet-ink: 264 70% 78%;
+    --lavender: 264 40% 62%;
+    --lavender-ink: 264 70% 78%;
+    --azure-ink: 218 90% 75%;
+    --seafoam: 162 40% 50%;
+    --seafoam-ink: 162 60% 70%;
+    --butter: 46 55% 52%;
+    --butter-ink: 46 80% 70%;
+    --peach: 20 55% 55%;
+    --peach-ink: 20 85% 76%;
+    --sage: 100 22% 48%;
+    --sage-ink: 100 30% 68%;
+    --rose-ink: 327 75% 78%;
+    --red: 0 50% 55%;
+    --red-ink: 0 75% 75%;
+    --lime: 82 50% 48%;
+    --lime-ink: 82 70% 65%;
     --panel: 0 0% 13%;
     --sidebar: 0 0% 11%;
     --sidebar-foreground: 60 5% 90%;
@@ -140,20 +176,20 @@
 /* Hover effect used across the site (sidebar, buttons, links, tabs, disclosures): the element tilts and a violet band appears behind it, in the element's own
    tilt and corner shape (fixed per element by shapeFor() in src/lib/random-shape.ts). The band is
    a ::before layer that is always cut to its shape and only changes colour, so the full rectangle
-   never flashes. --rest is the band's colour at rest. The selected item is a plain band tilted
-   by -1.2deg. */
+   never flashes. --rest is the band's colour at rest. Hover, keyboard focus, typing in a field and
+   the selected item all look exactly alike: same shape, same tilt. */
 @layer utilities {
   .shape-hover {
     isolation: isolate;
     transition: transform 200ms;
   }
-  .shape-hover:not([data-active='true'], [data-state='active'], :disabled):hover,
-  .shape-hover:not([data-active='true'], [data-state='active'], :disabled):focus-visible {
-    transform: rotate(var(--tilt, 0deg));
-  }
+  .shape-hover:not(:disabled):hover,
+  .shape-hover:focus-visible,
+  .shape-hover:has(input:focus),
   .shape-hover[data-active='true'],
-  .shape-hover[data-state='active'] {
-    transform: rotate(-1.2deg);
+  .shape-hover[data-state='active'],
+  .shape-hover[data-highlighted] {
+    transform: rotate(var(--tilt, 0deg));
   }
   .shape-hover::before {
     content: '';
@@ -170,11 +206,20 @@
   .shape-hover:focus-visible::before,
   .shape-hover:has(input:focus)::before,
   .shape-hover[data-active='true']::before,
-  .shape-hover[data-state='active']::before {
+  .shape-hover[data-state='active']::before,
+  .shape-hover[data-highlighted]::before {
     background-color: hsl(var(--violet));
   }
-  .shape-hover[data-active='true']::before,
-  .shape-hover[data-state='active']::before {
-    clip-path: none;
+
+  /* The same tilt without the band, for small elements whose text turns violet instead. */
+  .tilt-hover {
+    display: inline-block;
+    transition: transform 200ms, color 200ms;
+  }
+  .group:hover .tilt-hover,
+  .group:focus-visible .tilt-hover,
+  .group[data-highlighted] .tilt-hover,
+  .group[data-state='open'] .tilt-hover {
+    transform: rotate(var(--tilt, 0deg));
   }
 }

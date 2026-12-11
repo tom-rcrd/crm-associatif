@@ -128,7 +128,7 @@ export default function WeatherWidget() {
                 <p className="mb-2 text-sm text-muted-foreground">Prochaines heures</p>
                 <div className="grid grid-cols-6 gap-1.5">
                   {d.hourly.time.map((time, i) => (
-                    <div key={time} className="min-w-0 bg-panel px-1 py-2 text-center">
+                    <div key={time} className="min-w-0 bg-background px-1 py-2 text-center">
                       <p className="text-xs text-muted-foreground">{hour(time)}</p>
                       <p className="mt-1 font-medium">{t(d.hourly.temperature_2m[i])}</p>
                       <p className="text-xs text-muted-foreground" title="Risque de pluie">{d.hourly.precipitation_probability[i]} %</p>

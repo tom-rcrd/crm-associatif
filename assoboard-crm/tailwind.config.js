@@ -66,7 +66,10 @@ export default {
           ink: 'hsl(var(--signal-ink))'
         },
         mint: 'hsl(var(--mint))',
-        violet: 'hsl(var(--violet))',
+        violet: {
+          DEFAULT: 'hsl(var(--violet))',
+          ink: 'hsl(var(--violet-ink))'
+        },
         panel: 'hsl(var(--panel))',
         azure: 'hsl(var(--azure))',
         olive: 'hsl(var(--olive))',

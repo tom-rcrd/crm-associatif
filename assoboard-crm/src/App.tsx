@@ -1,11 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth, type AuthUser } from './hooks/useAuth'
+import { useModules } from './hooks/useModules'
+import { useAssociation, forLine } from './hooks/useAssociation'
+import { TOOLS, type ToolKey, type WidgetKey } from './lib/modules'
 import { pbErrorMessage } from './lib/pocketbase'
 import { Button } from './components/ui/button'
 import { toast } from 'sonner'
 import { Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarProvider, SidebarTrigger, SidebarInset } from './components/ui/sidebar'
-import { Input } from './components/ui/input'
+import { BandInput } from './components/band-input'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './components/ui/dropdown-menu'
+import { Avatar, AvatarImage, AvatarFallback } from './components/ui/avatar'
+import { ChevronDown } from 'lucide-react'
 import { Label } from './components/ui/label'
 import { Req, TextAction, Band } from './components/editorial'
 import { PasswordField } from './components/password-field'
@@ -20,11 +26,15 @@ import Documents from './features/documents/Documents'
 import Treasury from './features/treasury/Treasury'
 import Plans from './features/plans/Plans'
 import Settings from './features/settings/Settings'
+import Inventory from './features/inventory/Inventory'
+import Modules from './features/modules/Modules'
+import Profile from './features/profile/Profile'
 
 function LoginPage({ onLogin, onRegister }: {
   onLogin: (email: string, password: string) => Promise<void>
   onRegister: (email: string, password: string, firstName: string, lastName?: string) => Promise<void>
 }) {
+  const association = useAssociation()
   const [isRegister, setIsRegister] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -65,8 +75,9 @@ function LoginPage({ onLogin, onRegister }: {
 
   return (
     <AuthLayout
+      forLine={forLine(association.name)}
       aside={
-        <p className="mt-8 max-w-sm text-lg leading-snug text-muted-foreground">
+        <p className="mt-4 max-w-sm text-lg leading-snug text-muted-foreground">
           La plateforme de gestion collaborative pour votre association.
         </p>
       }
@@ -80,12 +91,12 @@ function LoginPage({ onLogin, onRegister }: {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+      <form onSubmit={handleSubmit} className="mt-4 space-y-5">
         {isRegister && (
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="firstName">Prénom<Req /></Label>
-              <Input
+              <BandInput
                 id="firstName"
                 autoComplete="given-name"
                 value={firstName}
@@ -95,7 +106,7 @@ function LoginPage({ onLogin, onRegister }: {
             </div>
             <div className="space-y-2">
               <Label htmlFor="lastName">Nom</Label>
-              <Input
+              <BandInput
                 id="lastName"
                 autoComplete="family-name"
                 value={lastName}
@@ -106,7 +117,7 @@ function LoginPage({ onLogin, onRegister }: {
         )}
         <div className="space-y-2">
           <Label htmlFor="email">Email{isRegister && <Req />}</Label>
-          <Input
+          <BandInput
             id="email"
             type="email"
             autoComplete="email"
@@ -133,44 +144,104 @@ function LoginPage({ onLogin, onRegister }: {
   )
 }
 
-/** Sidebar footer actions: flat neutral bands, same weight for both (no alarm colour on log out). */
-const FOOTER_BUTTON = 'relative px-3 py-2 text-left text-sm shape-hover [--rest:hsl(var(--foreground)/0.06)] focus-visible:outline-none'
+/** Account button in the top bar: the signed-in member, opening the account menu. Small, so no band: its name tilts and turns violet. */
+const ACCOUNT_TRIGGER = 'group relative flex min-w-0 cursor-pointer items-center gap-2 px-3 py-1.5 text-left focus-visible:outline-none'
+/** Up to two initials for the profile circle when there is no photo: "Marie Dupont" gives "MD". */
+const initials = (name: string) =>
+  name.trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('')
 
-const NAV = [
-  { id: 'dashboard', label: 'Tableau de bord' },
-  { id: 'documents', label: 'Documents' },
-  { id: 'treasury', label: 'Trésorerie' },
-  { id: 'plans', label: 'Plans & infos' },
-] as const
+/** Account menu entries, styled like the sidebar entries: same text size, a band in their own shape and a tilt when
+    pointed at (mouse or keyboard). The menu lines them up at their own width, so only the words and the band around
+    them react to the pointer, not a full-width row. Same weight for all (no alarm colour on log out). */
+const ACCOUNT_ITEM = 'relative cursor-pointer rounded-none px-4 py-3 text-base shape-hover focus:bg-transparent focus:text-foreground'
 
-type TabId = typeof NAV[number]['id'] | 'settings'
+/** Sidebar entries (navigation and Modules): a band on hover, a plain tilted band when selected. */
+const NAV_BUTTON = 'relative h-auto overflow-visible rounded-none px-4 py-3 text-base shape-hover hover:bg-transparent hover:text-foreground focus-visible:ring-0 active:bg-transparent data-[active=true]:bg-transparent data-[active=true]:font-normal data-[active=true]:text-foreground'
 
-/** Pages shown on the full violet background. */
-const VIOLET_TABS: TabId[] = ['settings']
+type TabId = 'dashboard' | ToolKey | 'modules' | 'profile' | 'settings'
+
+/**
+ * Each tool page has its own colour, test for now: its sidebar entry always shows it, and while the
+ * page is open everything that is violet elsewhere (bands, highlights, violet text, notifications,
+ * menus) takes it. Pages not listed stay lavender, the usual violet.
+ */
+const PAGE_COLORS: Partial<Record<TabId, string>> = {
+  documents: 'azure',
+  treasury: 'seafoam',
+  dashboard: 'rose',
+  plans: 'lavender',
+  modules: 'butter',
+  profile: 'peach',
+  settings: 'lime',
+}
+/** Sidebar entries whose shape is drawn from another key: "treasury" drew the same kind of shape as its neighbours. */
+const SHAPE_KEYS: Partial<Record<TabId, string>> = { treasury: 'treasury-2' }
+
+const colorVars = (tab: TabId): CSSProperties => {
+  const color = PAGE_COLORS[tab] ?? 'lavender'
+  return { '--violet': `var(--${color})`, '--violet-ink': `var(--${color}-ink)` } as CSSProperties
+}
 
 function AppContent({
   user,
   logout,
-  updatePrefs,
+  setHiddenWidgets,
+  updateProfile,
+  changePassword,
 }: {
   user: AuthUser
   logout: () => Promise<void>
-  updatePrefs: (prefs: { hide_weather?: boolean; hide_speed?: boolean }) => Promise<void>
+  setHiddenWidgets: (hidden: string[]) => Promise<void>
+  updateProfile: (profile: { firstName: string; lastName: string; avatar?: File | null }) => Promise<void>
+  changePassword: (oldPassword: string, password: string) => Promise<void>
 }) {
-  const [activeTab, setActiveTab] = useState<TabId>('dashboard')
-  const settings = { show_weather: !user.hideWeather, show_speed: !user.hideSpeed }
+  const [chosenTab, setActiveTab] = useState<TabId>('dashboard')
+  // Set when an account menu entry is chosen: the menu then closes without focusing the account button again,
+  // so the button does not stay highlighted on the page just opened. Closed with Escape, focus goes back to it.
+  const menuPicked = useRef(false)
+  const modules = useModules()
+  const association = useAssociation()
+  // A tool switched off while its page is open (by this admin or another): show the dashboard.
+  const toolClosed = modules.loaded && TOOLS.some((t) => t.key === chosenTab && !modules.isOn(t.key))
+  const activeTab: TabId = toolClosed ? 'dashboard' : chosenTab
 
-  const toggleSetting = async (key: 'show_weather' | 'show_speed') => {
+  // The page colour goes on the document root, not on the page: notifications and menus are drawn
+  // outside the page, at the root, and take it from there. Back to lavender on sign-out.
+  useEffect(() => {
+    const root = document.documentElement.style
+    const color = PAGE_COLORS[activeTab] ?? 'lavender'
+    root.setProperty('--violet', `var(--${color})`)
+    root.setProperty('--violet-ink', `var(--${color}-ink)`)
+    return () => {
+      root.removeProperty('--violet')
+      root.removeProperty('--violet-ink')
+    }
+  }, [activeTab])
+
+  const nav = [
+    { id: 'dashboard' as TabId, label: 'Tableau de bord' },
+    ...TOOLS.filter((t) => modules.isOn(t.key)).map((t) => ({ id: t.key as TabId, label: t.label })),
+  ]
+
+  const toggleTool = async (key: ToolKey, on: boolean) => {
     try {
-      await updatePrefs(key === 'show_weather' ? { hide_weather: settings.show_weather } : { hide_speed: settings.show_speed })
-      toast.success('Paramètres mis à jour')
+      await modules.setOn(key, on)
+      const label = TOOLS.find((t) => t.key === key)?.label
+      toast.success(on ? `${label} ajouté au menu` : `${label} retiré du menu`)
     } catch (err) {
-      toast.error(pbErrorMessage(err, 'Impossible d’enregistrer les paramètres'))
+      toast.error(pbErrorMessage(err, 'Impossible de changer cet outil'))
     }
   }
 
-  const activeLabel = activeTab === 'settings' ? 'Paramètres' : NAV.find((n) => n.id === activeTab)?.label
-  const violet = VIOLET_TABS.includes(activeTab)
+  const toggleWidget = async (key: WidgetKey, shown: boolean) => {
+    const hidden = shown ? user.hiddenWidgets.filter((k) => k !== key) : [...user.hiddenWidgets, key]
+    try {
+      await setHiddenWidgets(hidden)
+    } catch (err) {
+      toast.error(pbErrorMessage(err, 'Impossible d’enregistrer votre accueil'))
+    }
+  }
+
   const dateLabel = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const today = dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)
 
@@ -178,19 +249,22 @@ function AppContent({
     <SidebarProvider>
       <div className="flex h-screen w-full overflow-hidden bg-background">
         <Sidebar>
-          <SidebarHeader className="px-5 pb-4 pt-5">
-            <span className="text-3xl font-medium tracking-[-0.04em]">aBoard</span>
+          <SidebarHeader className="gap-0 px-5 pb-4 pt-5">
+            {/* Pulled up by the empty space a line leaves above the letters, so the top of the letters
+                sits as far from the top as their left edge from the side (20px). */}
+            <span className="-mt-[0.14em] text-3xl font-medium leading-none tracking-[-0.04em]">aBoard</span>
+            {association.name && <span className="truncate text-sm text-muted-foreground">{forLine(association.name)}</span>}
           </SidebarHeader>
           <SidebarContent className="px-2">
             {/* Vertical room so tilted bands are not cut by the scrolling area. */}
             <SidebarMenu className="gap-1 py-2">
-              {NAV.map((item) => (
+              {nav.map((item) => (
                 <SidebarMenuItem key={item.id}>
                   <SidebarMenuButton
                     onClick={() => setActiveTab(item.id)}
                     isActive={activeTab === item.id}
-                    style={shapeFor(item.id)}
-                    className="relative h-auto overflow-visible rounded-none px-4 py-3 text-base shape-hover hover:bg-transparent hover:text-foreground focus-visible:ring-0 active:bg-transparent data-[active=true]:bg-transparent data-[active=true]:font-normal data-[active=true]:text-foreground"
+                    style={{ ...shapeFor(SHAPE_KEYS[item.id] ?? item.id), ...colorVars(item.id) }}
+                    className={NAV_BUTTON}
                   >
                     <span>{item.label}</span>
                   </SidebarMenuButton>
@@ -198,39 +272,93 @@ function AppContent({
               ))}
             </SidebarMenu>
           </SidebarContent>
-          <SidebarFooter className="gap-4 px-5 py-4">
-            <div className="flex flex-col overflow-hidden">
-              <span className="truncate text-sm font-medium">{user?.displayName || 'Membre'}</span>
-              <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button type="button" onClick={() => setActiveTab('settings')} data-active={activeTab === 'settings'} style={shapeFor('settings')} className={FOOTER_BUTTON}>Paramètres</button>
-              <button type="button" onClick={logout} style={shapeFor('logout')} className={FOOTER_BUTTON}>Déconnexion</button>
-            </div>
+          {/* Same insets as the nav above, so the text lines up. */}
+          <SidebarFooter className="px-2 py-4">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  onClick={() => setActiveTab('modules')}
+                  isActive={activeTab === 'modules'}
+                  style={{ ...shapeFor('modules'), ...colorVars('modules') }}
+                  className={NAV_BUTTON}
+                >
+                  <span>Modules</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+            <p className="px-4 pt-2 text-xs text-muted-foreground">aBoard v{__APP_VERSION__}</p>
           </SidebarFooter>
         </Sidebar>
 
-        {/* On violet pages, muted text is darkened so it stays readable on the colour. */}
-        <SidebarInset className={`relative flex flex-col overflow-hidden transition-colors duration-300 ${violet ? 'bg-violet [--muted-foreground:0_0%_22%]' : 'bg-surface'}`}>
+        <SidebarInset className="relative flex flex-col overflow-hidden bg-surface">
           <DotField />
           <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-6">
             <div className="flex items-center gap-3">
               {/* Needed on mobile only, where the sidebar is hidden */}
               <SidebarTrigger className="-ml-2 md:hidden" />
-              <span className="text-sm">{activeLabel}</span>
+              <span className="text-sm">{today}</span>
             </div>
-            <span className="hidden text-sm text-muted-foreground sm:block">
-              {today}
-            </span>
+            {/* Account: who is signed in; a click opens its actions. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger className={ACCOUNT_TRIGGER}>
+                <Avatar className="h-9 w-9 shrink-0">
+                  {user.avatar && <AvatarImage src={user.avatar} alt="" />}
+                  <AvatarFallback className="bg-violet text-xs font-medium text-foreground">{initials(user.displayName)}</AvatarFallback>
+                </Avatar>
+                {/* Like the text in the bands: a slight tilt on hover, in violet, nothing more. */}
+                <span
+                  style={shapeFor('account', 1, 'up')}
+                  className="tilt-hover max-w-[16rem] truncate text-base group-hover:text-violet group-focus-visible:text-violet group-data-[state=open]:text-violet"
+                >
+                  {user.displayName}
+                </span>
+                <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 transition-[transform,color] duration-200 group-hover:text-violet group-focus-visible:text-violet group-data-[state=open]:rotate-180 group-data-[state=open]:text-violet" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                sideOffset={6}
+                onCloseAutoFocus={(e) => {
+                  if (menuPicked.current) e.preventDefault()
+                  menuPicked.current = false
+                }}
+                className="flex min-w-[12rem] flex-col items-start gap-1 border-0 bg-sidebar px-2 py-3">
+                <DropdownMenuItem onSelect={() => { menuPicked.current = true; setActiveTab('profile') }} style={{ ...shapeFor('profile', 1, 'down'), ...colorVars('profile') }} className={ACCOUNT_ITEM}>
+                  <span>Profil</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { menuPicked.current = true; setActiveTab('settings') }} style={{ ...shapeFor('settings', 1, 'up'), ...colorVars('settings') }} className={ACCOUNT_ITEM}>
+                  <span>Paramètres</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={logout} style={{ ...shapeFor('logout', 1, 'down'), '--violet': 'var(--red)', '--violet-ink': 'var(--red-ink)' } as CSSProperties} className={ACCOUNT_ITEM}>
+                  <span>Déconnexion</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </header>
 
-          <main className="relative flex-1 overflow-y-auto px-6 py-8 md:px-10 md:py-10">
-            <div className="mx-auto max-w-6xl animate-in fade-in duration-300">
-              {activeTab === 'dashboard' && <Dashboard settings={settings} name={user?.displayName} />}
+          {/* Room for the scrollbar is kept even when there is none, so the content does not shift
+              sideways when it appears (opening a "Plus de détails" can make the page scroll). */}
+          <main className="relative flex-1 overflow-y-auto [scrollbar-gutter:stable] px-6 py-8 md:px-10 md:py-10">
+            {/* Every page sits in a box the colour of the sidebar, over the grey dotted background. */}
+            <div key={activeTab} className="mx-auto max-w-6xl bg-sidebar p-6 animate-in fade-in duration-300 md:p-10">
+              {activeTab === 'dashboard' && (
+                <Dashboard hidden={user.hiddenWidgets} isToolOn={modules.isOn} onOpenTool={setActiveTab} name={user.displayName} />
+              )}
               {activeTab === 'documents' && <Documents />}
               {activeTab === 'treasury' && <Treasury />}
               {activeTab === 'plans' && <Plans />}
-              {activeTab === 'settings' && <Settings user={user} settings={settings} onToggle={toggleSetting} />}
+              {activeTab === 'inventory' && <Inventory />}
+              {activeTab === 'modules' && (
+                <Modules
+                  isAdmin={user.isAdmin}
+                  toolsLoaded={modules.loaded}
+                  isToolOn={modules.isOn}
+                  onToggleTool={toggleTool}
+                  hiddenWidgets={user.hiddenWidgets}
+                  onToggleWidget={toggleWidget}
+                />
+              )}
+              {activeTab === 'profile' && <Profile user={user} onSave={updateProfile} onChangePassword={changePassword} />}
+              {activeTab === 'settings' && <Settings key={association.name} user={user} associationName={association.name} onRenameAssociation={association.setName} />}
             </div>
           </main>
         </SidebarInset>
@@ -240,7 +368,7 @@ function AppContent({
 }
 
 function AppRouter() {
-  const { user, loading, login, register, logout, updatePrefs } = useAuth()
+  const { user, loading, login, register, logout, setHiddenWidgets, updateProfile, changePassword } = useAuth()
 
   if (loading) {
     return (
@@ -258,7 +386,15 @@ function AppRouter() {
       />
       <Route
         path="/*"
-        element={!user ? <Navigate to="/login" replace /> : <AppContent user={user} logout={logout} updatePrefs={updatePrefs} />}
+        element={!user ? <Navigate to="/login" replace /> : (
+          <AppContent
+            user={user}
+            logout={logout}
+            setHiddenWidgets={setHiddenWidgets}
+            updateProfile={updateProfile}
+            changePassword={changePassword}
+          />
+        )}
       />
     </Routes>
   )

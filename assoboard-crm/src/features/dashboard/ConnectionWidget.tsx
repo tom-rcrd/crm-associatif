@@ -144,7 +144,7 @@ export default function ConnectionWidget() {
               { label: 'Téléchargement', value: speed?.download_mbps || null, unit: 'Mbit/s' },
               { label: 'Envoi', value: speed?.upload_mbps || null, unit: 'Mbit/s' },
             ].map((f) => (
-              <div key={f.label} className="min-w-0 bg-panel px-3 py-2.5">
+              <div key={f.label} className="min-w-0 bg-background px-3 py-2.5">
                 <p className="truncate text-xs text-muted-foreground">{f.label}</p>
                 <p className="mt-1 whitespace-nowrap text-lg font-medium leading-tight tracking-tight">
                   {f.value || f.value === 0 ? fmt(f.value, f.value < 10 && f.unit !== 'ms' ? 1 : 0) : '—'}

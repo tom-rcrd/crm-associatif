@@ -1,0 +1,48 @@
+/// <reference path="../pb_data/types.d.ts" />
+// Member roles. Admins switch the association's tools on and off (see the `modules` collection
+// rules) and name other admins. Roles are only ever set here, never through the standard API.
+
+// The first account created becomes admin; every other one starts as a member, whatever it sent.
+onRecordCreate((e) => {
+  e.record.set('role', e.app.countRecords('users') === 0 ? 'admin' : 'member')
+  e.next()
+}, 'users')
+
+// Members of the association, for the Settings page. Admins also get the emails.
+routerAdd('GET', '/api/aboard/members', (e) => {
+  const isAdmin = e.auth.getString('role') === 'admin'
+  const members = e.app.findRecordsByFilter('users', "id != ''", 'first_name', 0, 0)
+  return e.json(200, members.map((m) => {
+    const item = {
+      id: m.id,
+      name: [m.getString('first_name'), m.getString('last_name')].filter(Boolean).join(' ') || m.getString('name') || 'Membre',
+      role: m.getString('role') || 'member',
+    }
+    if (isAdmin) item.email = m.email()
+    return item
+  }))
+}, $apis.requireAuth('users'))
+
+// Name or remove an admin. There is always at least one admin left.
+routerAdd('POST', '/api/aboard/members/{id}/role', (e) => {
+  if (e.auth.getString('role') !== 'admin') {
+    return e.json(403, { message: 'Seuls les admins peuvent changer les rôles.' })
+  }
+  const role = (e.requestInfo().body || {}).role
+  if (role !== 'admin' && role !== 'member') {
+    return e.json(400, { message: 'Rôle inconnu.' })
+  }
+  let member
+  try {
+    member = e.app.findRecordById('users', e.request.pathValue('id'))
+  } catch (err) {
+    return e.json(404, { message: 'Membre introuvable.' })
+  }
+  if (role === 'member' && member.getString('role') === 'admin'
+      && e.app.countRecords('users', $dbx.hashExp({ role: 'admin' })) <= 1) {
+    return e.json(400, { message: 'L’association doit garder au moins un admin.' })
+  }
+  member.set('role', role)
+  e.app.saveNoValidate(member)
+  return e.json(200, { id: member.id, role })
+}, $apis.requireAuth('users'))

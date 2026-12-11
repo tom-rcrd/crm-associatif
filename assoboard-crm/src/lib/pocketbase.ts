@@ -13,8 +13,20 @@ export interface UserRecord extends RecordModel {
   first_name: string
   last_name: string
   avatar: string
-  hide_weather: boolean
-  hide_speed: boolean
+  /** Set by the server only (pb_hooks/members.pb.js). */
+  role: 'admin' | 'member' | ''
+  /** Dashboard widgets this member hides (keys of WIDGETS in lib/modules.ts). */
+  hidden_widgets: string[] | null
+}
+
+export interface ModuleRecord extends RecordModel {
+  key: string
+  enabled: boolean
+}
+
+export interface InventoryRecord extends RecordModel {
+  name: string
+  quantity: number
 }
 
 export interface TreasuryRecord extends RecordModel {
