@@ -54,6 +54,8 @@
     --sage-ink: 100 35% 28%;        /* #3A6130, 6.9:1 on paper */
     --aqua: 190 60% 66%;            /* #6CCDE0 — pastel cyan, between azure and seafoam */
     --aqua-ink: 192 80% 27%;        /* #0E6A7C */
+    --orchid: 305 70% 72%;          /* #EC8BE3 - bright pink-violet, for rooms */
+    --orchid-ink: 305 55% 34%;      /* #874079 */
     --rose-ink: 327 60% 38%;        /* #9B275F, 6.9:1 on paper */
     --red: 0 85% 68%;               /* #F57070 — bright red, for log out */
     --red-ink: 0 65% 40%;           /* #A82424 */
@@ -135,6 +137,8 @@
     --sage-ink: 100 30% 68%;
     --aqua: 190 45% 50%;
     --aqua-ink: 190 60% 72%;
+    --orchid: 305 45% 55%;
+    --orchid-ink: 305 65% 78%;
     --rose-ink: 327 75% 78%;
     --red: 0 50% 55%;
     --red-ink: 0 75% 75%;
@@ -200,9 +204,12 @@
   .shape-hover:not(:disabled):hover,
   .shape-hover:focus-visible,
   .shape-hover:has(input:focus),
+  .shape-hover:has(select:focus),
+  .shape-hover:has(textarea:focus),
   .shape-hover[data-active='true'],
   .shape-hover[data-state='active'],
-  .shape-hover[data-highlighted] {
+  .shape-hover[data-highlighted],
+  .band-select[data-state='open'] {
     transform: rotate(var(--tilt, 0deg));
   }
   .shape-hover::before {
@@ -219,9 +226,12 @@
   .shape-hover:not(:disabled):hover::before,
   .shape-hover:focus-visible::before,
   .shape-hover:has(input:focus)::before,
+  .shape-hover:has(select:focus)::before,
+  .shape-hover:has(textarea:focus)::before,
   .shape-hover[data-active='true']::before,
   .shape-hover[data-state='active']::before,
-  .shape-hover[data-highlighted]::before {
+  .shape-hover[data-highlighted]::before,
+  .band-select[data-state='open']::before {
     background-color: hsl(var(--violet));
   }
 
@@ -236,4 +246,50 @@
   .group[data-state='open'] .tilt-hover {
     transform: rotate(var(--tilt, 0deg));
   }
+}
+
+/* Floor plans (Pièces): rooms coloured by state, the one shown beside the plan outlined in the page's ink. */
+@layer components {
+  .plan-shape polygon,
+  .plan-swatch {
+    fill: hsl(var(--panel));
+    background: hsl(var(--panel));
+    stroke: hsl(var(--foreground));
+    stroke-width: 1.5;
+    stroke-linejoin: miter;
+    vector-effect: non-scaling-stroke;
+    transition: fill 200ms;
+  }
+  .plan-swatch { box-shadow: inset 0 0 0 1.5px hsl(var(--foreground)); }
+  .plan-shape[data-state='occupied'] polygon,
+  .plan-swatch[data-state='occupied'] { fill: hsl(var(--violet)); background: hsl(var(--violet)); }
+  .plan-shape[data-state='passage'] polygon { fill: hsl(var(--background)); }
+  .plan-shape[role='button'],
+  .plan-shape[role='button'] polygon { cursor: pointer; outline: none; }
+  .plan-shape text { pointer-events: none; transition: fill 200ms; }
+  .plan-title { font-size: 16px; font-weight: 500; fill: hsl(var(--foreground)); }
+  .plan-name { font-size: 14px; font-weight: 500; fill: hsl(var(--foreground)); }
+  .plan-sub { font-size: 12px; fill: hsl(var(--muted-foreground)); }
+  .plan-passage, .plan-mark { font-size: 12px; font-style: italic; fill: hsl(var(--muted-foreground)); }
+  /* Rooms that can be picked are drawn faded, in full when pointed at, focused or picked. */
+  .plan-shape[role='button'] polygon { fill-opacity: 0.5; transition: fill-opacity 250ms; }
+  .plan-shape[role='button']:hover polygon,
+  .plan-shape[role='button']:focus-visible polygon,
+  .plan-shape[aria-pressed='true'] polygon { fill-opacity: 1; }
+  /* Pointing at a room lifts its name and reveals its occupants beneath. */
+  .plan-shape .plan-name { transition: opacity 200ms, transform 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .plan-names {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 200ms, transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .plan-person { font-size: 12px; fill: hsl(var(--foreground)); }
+  .plan-free { font-size: 12px; font-style: italic; fill: hsl(var(--muted-foreground)); }
+  .plan-shape[role='button']:hover .plan-name,
+  .plan-shape[role='button']:focus-visible .plan-name,
+  .plan-shape[aria-pressed='true'] .plan-name { transform: translateY(var(--shift)); }
+  .plan-shape[role='button']:hover .plan-names,
+  .plan-shape[role='button']:focus-visible .plan-names,
+  .plan-shape[aria-pressed='true'] .plan-names { opacity: 1; transform: none; }
+  .plan-wall { fill: hsl(var(--foreground) / 0.25); stroke: hsl(var(--foreground)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 }

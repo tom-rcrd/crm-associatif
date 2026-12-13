@@ -4,6 +4,8 @@ import { Minus, Plus } from 'lucide-react'
 import { PageHeader, Section, TextAction } from '@/components/editorial'
 import { BandInput } from '@/components/band-input'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { CardDialog } from '@/components/card-dialog'
 import { pb, pbErrorMessage, type InventoryRecord } from '@/lib/pocketbase'
 
 const stepBtn = 'flex h-8 w-8 items-center justify-center bg-background text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-foreground'
@@ -14,6 +16,12 @@ export default function Inventory() {
   const [name, setName] = useState('')
   const [quantity, setQuantity] = useState('1')
   const [adding, setAdding] = useState(false)
+  const [open, setOpen] = useState(false)
+  const close = () => {
+    setOpen(false)
+    setName('')
+    setQuantity('1')
+  }
 
   useEffect(() => {
     pb.collection('inventory').getFullList<InventoryRecord>({ sort: 'name' })
@@ -31,8 +39,7 @@ export default function Inventory() {
     try {
       const item = await pb.collection('inventory').create<InventoryRecord>({ name: name.trim(), quantity: qty })
       setItems((list) => [...(list ?? []), item].sort((a, b) => a.name.localeCompare(b.name, 'fr')))
-      setName('')
-      setQuantity('1')
+      close()
     } catch (err) {
       toast.error(pbErrorMessage(err, 'Impossible d’ajouter l’objet'))
     } finally {
@@ -66,37 +73,11 @@ export default function Inventory() {
     <div className="space-y-12">
       <PageHeader title="Inventaire" description="Le matériel de l’association et ce qu’il en reste." />
 
-      <Section title="Ajouter un objet">
-        <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
-          <BandInput
-            aria-label="Nom de l’objet"
-            placeholder="Nom de l’objet (ex. chaises pliantes)"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            maxLength={200}
-            wrapperClassName="flex-1"
-          />
-          <BandInput
-            aria-label="Quantité"
-            type="number"
-            min={0}
-            step={1}
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            wrapperClassName="sm:w-28"
-          />
-          <Button type="submit" disabled={adding || !name.trim()} className="h-11 px-5 font-normal">
-            {adding ? 'Ajout…' : 'Ajouter'}
-          </Button>
-        </form>
-      </Section>
-
       <Section title="Matériel" aside={items ? `${items.length} objet${items.length > 1 ? 's' : ''}` : undefined}>
         {items === null ? (
           <p className="text-sm text-muted-foreground">Chargement de l’inventaire…</p>
-        ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">L’inventaire est vide. Ajoutez un premier objet ci-dessus.</p>
+        ) : items.length === 0 && !open ? (
+          <p className="text-sm text-muted-foreground">L’inventaire est vide pour l’instant.</p>
         ) : (
           <ul className="space-y-2">
             {items.map((item) => (
@@ -116,9 +97,52 @@ export default function Inventory() {
                 </span>
               </li>
             ))}
+            {/* The object being added, drawn as the row it will become and following the window.
+                Inert: nothing in it can be clicked or reached yet. */}
+            {open && (
+              <li inert aria-hidden="true" className="flex items-center justify-between gap-4 bg-panel px-5 py-3 animate-in fade-in zoom-in-95 duration-300">
+                <span className={`min-w-0 truncate text-base${name.trim() ? '' : ' text-muted-foreground'}`}>{name.trim() || 'Nouvel objet'}</span>
+                <span className="flex shrink-0 items-center gap-5">
+                  <span className="flex items-center gap-2">
+                    <span className={stepBtn}><Minus className="h-3.5 w-3.5" /></span>
+                    <span className="w-8 text-center text-base font-medium tabular-nums">{Math.max(0, Math.floor(Number(quantity) || 0))}</span>
+                    <span className={stepBtn}><Plus className="h-3.5 w-3.5" /></span>
+                  </span>
+                  <TextAction tone="danger" tabIndex={-1}>Retirer</TextAction>
+                </span>
+              </li>
+            )}
           </ul>
         )}
+
+        <div className="mt-6 flex justify-end">
+          <Button variant="outline" onClick={() => setOpen(true)} className="h-11 gap-2 px-5 font-normal">
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            Ajouter un objet
+          </Button>
+        </div>
       </Section>
+
+      <CardDialog open={open} onClose={close} title="Nouvel objet">
+        <form onSubmit={add} className="space-y-5">
+          <div className="grid gap-5 sm:grid-cols-[1fr_8rem]">
+            <div className="space-y-2">
+              <Label htmlFor="new-item-name">Nom de l’objet</Label>
+              <BandInput id="new-item-name" placeholder="Chaises pliantes…" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-item-qty">Quantité</Label>
+              <BandInput id="new-item-qty" type="number" min={0} step={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+            </div>
+          </div>
+          <div className="flex items-center gap-3 pt-2">
+            <Button type="button" variant="outline" onClick={close} className="h-11 px-5 font-normal">Annuler</Button>
+            <Button type="submit" disabled={adding || !name.trim()} className="ml-auto h-11 px-5 font-normal">
+              {adding ? 'Ajout…' : 'Ajouter l’objet'}
+            </Button>
+          </div>
+        </form>
+      </CardDialog>
     </div>
   )
 }

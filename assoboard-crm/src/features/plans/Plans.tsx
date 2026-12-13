@@ -3,7 +3,6 @@ import { PageHeader, TextAction } from '@/components/editorial'
 import { cn } from '@/lib/utils'
 import { pb, pbErrorMessage, type PlanRecord } from '@/lib/pocketbase'
 import { toast } from 'sonner'
-import { shapeFor } from '@/lib/random-shape'
 
 type Plan = PlanRecord
 
@@ -15,12 +14,6 @@ const BANDS = [
   'bg-navy text-background [&_.pill]:bg-white/15',
 ]
 
-const CONTACTS = [
-  { label: 'Président', name: 'Jean Dupont', phone: '06 12 34 56 78' },
-  { label: 'Technique', name: 'Luc Martin', phone: '06 87 65 43 21' },
-  { label: 'Secrétariat', name: 'Marie Curie', phone: '01 23 45 67 89' },
-  { label: 'Local (fixe)', name: 'Accueil', phone: '01 98 76 54 32' },
-]
 
 export default function Plans() {
   const [items, setItems] = useState<Plan[]>([])
@@ -81,24 +74,6 @@ export default function Plans() {
           ))}
         </div>
       )}
-
-      <section>
-        <div className="px-4">
-          <h2 className="text-2xl font-normal tracking-tight md:text-3xl">Contacts d'urgence</h2>
-        </div>
-        <p className="px-4 pt-4 text-sm text-muted-foreground">En cas de problème technique ou d'incident au local.</p>
-        <ul className="mx-4 mt-3">
-          {CONTACTS.map((contact) => (
-            <li key={contact.label} className="grid gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[10rem_1fr_auto] sm:items-baseline">
-              <span className="text-sm text-muted-foreground">{contact.label}</span>
-              <span className="font-medium">{contact.name}</span>
-              <a href={`tel:${contact.phone.replace(/\s/g, '')}`} className="shape-hover relative w-fit [--band-inset:-3px_-6px] focus-visible:outline-none" style={shapeFor(contact.label)}>
-                {contact.phone}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   )
 }

@@ -46,3 +46,48 @@ routerAdd('POST', '/api/aboard/members/{id}/role', (e) => {
   e.app.saveNoValidate(member)
   return e.json(200, { id: member.id, role })
 }, $apis.requireAuth('users'))
+
+// An admin adds a member: the account is created with a password the admin chose or generated and
+// hands over (a local install has no mail server to send an invitation). The address counts as
+// verified, since an admin vouches for it. The role hook above makes the new account a member.
+routerAdd('POST', '/api/aboard/members', (e) => {
+  if (e.auth.getString('role') !== 'admin') {
+    return e.json(403, { message: 'Seuls les admins peuvent ajouter des membres.' })
+  }
+  const body = e.requestInfo().body || {}
+  const firstName = String(body.firstName || '').trim()
+  const lastName = String(body.lastName || '').trim()
+  const email = String(body.email || '').trim().toLowerCase()
+  const password = String(body.password || '')
+
+  if (!firstName) {
+    return e.json(400, { message: 'Le prénom est obligatoire.' })
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return e.json(400, { message: 'Adresse e-mail invalide.' })
+  }
+  if (password.length < 12) {
+    return e.json(400, { message: 'Le mot de passe doit faire au moins 12 caractères.' })
+  }
+  try {
+    e.app.findAuthRecordByEmail('users', email)
+    return e.json(400, { message: 'Cette adresse est déjà utilisée par un autre compte.' })
+  } catch (err) {
+    // Not found: the address is free.
+  }
+
+  const member = new Record(e.app.findCollectionByNameOrId('users'))
+  member.set('first_name', firstName)
+  member.set('last_name', lastName)
+  member.setEmail(email)
+  member.setPassword(password)
+  member.setVerified(true)
+  e.app.save(member)
+
+  return e.json(200, {
+    id: member.id,
+    name: [firstName, lastName].filter(Boolean).join(' '),
+    role: member.getString('role') || 'member',
+    email,
+  })
+}, $apis.requireAuth('users'))

@@ -5,7 +5,7 @@ import ConnectionWidget from './ConnectionWidget'
 import WeatherWidget from './WeatherWidget'
 import { DashboardSearch } from './DashboardSearch'
 import type { ToolKey } from '@/lib/modules'
-import { useMembers } from '@/hooks/useMembers'
+import { useRegistry } from '@/hooks/useRegistry'
 
 /**
  * Home page. Each member chooses its widgets on the Modules page (`hidden` lists those they hide);
@@ -21,8 +21,9 @@ export default function Dashboard({ hidden, isToolOn, onOpenTool, onOpenMembers,
   const showTreasury = isToolOn('treasury')
   const [stats, setStats] = useState({ balance: 0, events: 3 })
   // The same list as the Members page, so the count always matches it.
-  const { members } = useMembers()
-  const admins = members?.filter((m) => m.role === 'admin').length ?? 0
+  const { members: everyone } = useRegistry()
+  const members = everyone?.filter((m) => !m.archived) ?? null
+  const due = members?.filter((m) => m.dues === 'due').length ?? 0
   const shown = (key: string) => !hidden.includes(key)
   const [query, setQuery] = useState('')
   const searching = query.trim() !== ''
@@ -67,7 +68,7 @@ export default function Dashboard({ hidden, isToolOn, onOpenTool, onOpenMembers,
                 <p className="text-sm text-muted-foreground">Membres</p>
                 <p className="mt-2 text-5xl font-medium tracking-tight">{members === null ? '…' : members.length}</p>
                 <p className="mt-2 flex items-center justify-between text-sm text-muted-foreground">
-                  {members === null ? 'Chargement…' : `${admins} admin${admins > 1 ? 's' : ''}`}
+                  {members === null ? 'Chargement…' : due ? `${due} cotisation${due > 1 ? 's' : ''} à régler` : 'Cotisations à jour'}
                   <span aria-hidden="true" className="text-lg leading-none text-foreground transition-transform duration-200 group-hover:rotate-90">+</span>
                 </p>
               </button>

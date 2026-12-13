@@ -8,8 +8,9 @@ export function Req() {
 }
 
 export function PageHeader({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
+  // Pulled closer to what follows: pages space their blocks by 3rem, the title sits 1.75rem above the content.
   return (
-    <header className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+    <header className="-mb-5 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
       <div className="space-y-3">
         {/* Pulled up by the empty space its line leaves above the letters, so the top of the letters
             sits as far from the box's top as their left edge from its side. */}
@@ -227,7 +228,9 @@ export const Reveal = React.forwardRef<HTMLDivElement, {
         className
       )}
     >
-      <div className={cn('min-h-0 overflow-hidden', bleed && '-m-3')}>
+      {/* relative: hidden elements placed in absolute position inside (the native list Radix keeps
+          behind each custom list) are clipped too, instead of stretching the page from a folded panel. */}
+      <div className={cn('relative min-h-0 overflow-hidden', bleed && '-m-3')}>
         <div className={cn(bleed && 'p-3')}>{children}</div>
       </div>
     </div>

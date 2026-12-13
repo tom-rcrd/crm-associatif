@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button'
 import { BandInput } from '@/components/band-input'
 import { pbErrorMessage } from '@/lib/pocketbase'
 import type { AuthUser } from '@/hooks/useAuth'
+import { Accounts } from './Accounts'
 
 
-/** The association's settings: its name, which admins can change. Members have their own page. */
+/** The association's settings: its name, which admins can change, and the accounts that sign in. */
 export default function Settings({ user, associationName, onRenameAssociation }: {
   user: AuthUser
   associationName: string
@@ -53,6 +54,7 @@ export default function Settings({ user, associationName, onRenameAssociation }:
         )}
       </Section>
 
+      <Accounts user={user} />
     </div>
   )
 }

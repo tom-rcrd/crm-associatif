@@ -9,6 +9,7 @@ export const TOOLS = [
   { key: 'treasury', label: 'Trésorerie', hint: 'Suivi des recettes et des dépenses' },
   { key: 'plans', label: 'Plans & infos', hint: 'Plans d’accès, contacts et informations pratiques' },
   { key: 'inventory', label: 'Inventaire', hint: 'Matériel de l’association et quantités' },
+  { key: 'rooms', label: 'Pièces', hint: 'Les pièces du lieu et les membres qui les occupent' },
 ] as const
 
 export type ToolKey = typeof TOOLS[number]['key']

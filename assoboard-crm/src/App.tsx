@@ -29,6 +29,7 @@ import Settings from './features/settings/Settings'
 import Members from './features/members/Members'
 import { PageErrorBoundary } from './components/page-error'
 import Inventory from './features/inventory/Inventory'
+import Rooms from './features/rooms/Rooms'
 import Modules from './features/modules/Modules'
 import Profile from './features/profile/Profile'
 
@@ -177,6 +178,7 @@ const PAGE_COLORS: Partial<Record<TabId, string>> = {
   modules: 'butter',
   profile: 'peach',
   settings: 'lime',
+  rooms: 'orchid',
 }
 /** Sidebar entries whose shape is drawn from another key: "treasury" drew the same kind of shape as its neighbours. */
 const SHAPE_KEYS: Partial<Record<TabId, string>> = { treasury: 'treasury-2' }
@@ -250,9 +252,6 @@ function AppContent({
     }
   }
 
-  const dateLabel = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-  const today = dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)
-
   return (
     <SidebarProvider>
       <div className="flex h-screen w-full overflow-hidden bg-background">
@@ -300,13 +299,12 @@ function AppContent({
 
         <SidebarInset className="relative flex flex-col overflow-hidden bg-surface">
           <DotField />
-          {/* pt-2 moves the centred row down 4px, so the middle of the date and of the account name
-              lines up with the middle of the "aBoard" title of the sidebar. */}
+          {/* pt-2 moves the centred row down 4px, so the middle of the account name lines up with the
+              middle of the "aBoard" title of the sidebar. */}
           <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-6 pt-2">
             <div className="flex items-center gap-3">
               {/* Needed on mobile only, where the sidebar is hidden */}
               <SidebarTrigger className="-ml-2 md:hidden" />
-              <span className="text-base">{today}</span>
             </div>
             {/* Account: who is signed in; a click opens its actions. */}
             <DropdownMenu>
@@ -354,11 +352,12 @@ function AppContent({
               {activeTab === 'dashboard' && (
                 <Dashboard hidden={user.hiddenWidgets} isToolOn={modules.isOn} onOpenTool={setActiveTab} onOpenMembers={() => setActiveTab('members')} name={user.displayName} />
               )}
-              {activeTab === 'members' && <Members user={user} />}
+              {activeTab === 'members' && <Members user={user} roomsOn={modules.isOn('rooms')} />}
               {activeTab === 'documents' && <Documents />}
               {activeTab === 'treasury' && <Treasury />}
               {activeTab === 'plans' && <Plans />}
               {activeTab === 'inventory' && <Inventory />}
+              {activeTab === 'rooms' && <Rooms user={user} />}
               {activeTab === 'modules' && (
                 <Modules
                   isAdmin={user.isAdmin}

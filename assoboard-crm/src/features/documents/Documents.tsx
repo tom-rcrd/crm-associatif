@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { pb, pbErrorMessage, type DocumentRecord } from '@/lib/pocketbase'
 import { PageHeader, TextAction } from '@/components/editorial'
 import { toast } from 'sonner'
-import { Search } from 'lucide-react'
+import { Search, Plus } from 'lucide-react'
 import { shapeFor } from '@/lib/random-shape'
 
 type Doc = DocumentRecord
@@ -121,9 +121,10 @@ export default function Documents() {
             className="h-10 bg-transparent pl-10 pr-4 shadow-none placeholder:transition-colors focus-visible:ring-0 group-hover:placeholder:text-foreground focus:placeholder:text-foreground"
           />
         </div>
-        <Button onClick={() => fileInputRef.current?.click()} className="h-10 w-full justify-between gap-8 px-4 font-normal sm:w-auto">
+        {/* Like every "Ajouter…" button: light, a "+" before the words. It opens the file picker. */}
+        <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="h-10 w-full gap-2 px-5 font-normal sm:w-auto">
+          <Plus aria-hidden="true" className="h-4 w-4" />
           Ajouter un document
-          <span aria-hidden="true" className="text-lg leading-none">+</span>
         </Button>
         <input type="file" ref={fileInputRef} className="hidden" onChange={handleUpload} />
       </PageHeader>
